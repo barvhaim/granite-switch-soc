@@ -349,7 +349,7 @@ export default function RunMap({
           zoomOnPinch={false}
           zoomOnDoubleClick={false}
           preventScrolling={false}
-          proOptions={{ hideAttribution: true }}
+          attributionPosition="bottom-right"
           aria-hidden={canPick ? undefined : 'true'}
         />
       </div>

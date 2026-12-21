@@ -1185,3 +1185,440 @@ a.ask-link {
   padding: $spacing-05;
   background: $layer-01;
 }
+
+// ── The triage playbook, as a SOAR product draws a run ──
+// A call's colour is the time bar's (index.scss): blue for an adapter, orange for the base model.
+$pb-adapter: #338ced;
+$pb-base: #e76624;
+$pb-severity: (
+  critical: #da1e28,
+  high: #d02670,
+  medium: #8a3ffc,
+  low: #6f6f6f,
+);
+
+.soc-pb-band {
+  margin-block: $spacing-03;
+}
+
+.soc-pb {
+  background: $layer-01;
+  border: 1px solid $border-subtle-01;
+}
+
+.soc-pb__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-04 $spacing-07;
+  align-items: center;
+  padding: $spacing-04 $spacing-05;
+  border-bottom: 1px solid $border-subtle-01;
+}
+
+.soc-pb__title {
+  @include type.type-style('heading-compact-02');
+
+  margin: 0;
+}
+
+.soc-pb__sub {
+  @include type.type-style('label-01');
+
+  margin: $spacing-01 0 0;
+  color: $text-secondary;
+}
+
+.soc-pb__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-03 $spacing-07;
+  margin: 0 0 0 auto;
+
+  dt {
+    @include type.type-style('label-01');
+
+    margin-bottom: $spacing-01;
+    color: $text-secondary;
+  }
+
+  dd {
+    @include type.type-style('body-compact-01');
+
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+
+    .cds--tag {
+      margin: 0;
+    }
+  }
+}
+
+.soc-pb__mono {
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.soc-pb__canvas {
+  position: relative;
+  overflow-x: auto;
+  background: $background;
+
+  .react-flow {
+    --xy-background-pattern-dots-color-default: #393939;
+
+    background: transparent;
+  }
+
+  .react-flow__node {
+    cursor: default;
+  }
+
+  .react-flow__pane.draggable {
+    cursor: grab;
+  }
+}
+
+// A lane: its stage named down the left, a hairline under it.
+.soc-pb-lane {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  border-bottom: 1px solid $border-subtle-01;
+  pointer-events: none;
+}
+
+.soc-pb-lane__label {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-01;
+  justify-content: center;
+  height: 100%;
+  padding: 0 $spacing-05;
+  background: $layer-01;
+  border-inline-end: 1px solid $border-subtle-01;
+}
+
+.soc-pb-lane__title {
+  @include type.type-style('heading-compact-01');
+}
+
+.soc-pb-lane__lede {
+  @include type.type-style('label-01');
+
+  color: $text-secondary;
+}
+
+// A task: the adapter it calls, what it's for, and what it decided with its time.
+.soc-pb-node {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: $spacing-01;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: $spacing-03 $spacing-04 $spacing-03 $spacing-04;
+  color: $text-primary;
+  font: inherit;
+  text-align: start;
+  background: $layer-02;
+  border: 1px solid $border-subtle-02;
+  border-inline-start: 3px solid $pb-adapter;
+}
+
+.soc-pb-node--base {
+  border-inline-start-color: $pb-base;
+}
+
+@each $name, $colour in $pb-severity {
+  .soc-pb-node--alert:has(.soc-pb-node__severity--#{$name}) {
+    border-inline-start-color: $colour;
+  }
+
+  .soc-pb-node__severity--#{$name} {
+    background: $colour;
+  }
+}
+
+.soc-pb-node--pick {
+  cursor: pointer;
+
+  &:hover {
+    background: $layer-hover-02;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 1px;
+  }
+}
+
+.soc-pb-node--running {
+  border-color: $interactive;
+  box-shadow: 0 0 0 1px $interactive;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: soc-pb-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes soc-pb-pulse {
+  50% {
+    box-shadow: 0 0 0 4px rgb(69 137 255 / 30%);
+  }
+}
+
+.soc-pb-node--skipped {
+  border-style: dashed;
+  opacity: 0.55;
+}
+
+.soc-pb-node--waiting {
+  opacity: 0.8;
+}
+
+.soc-pb-node--failed {
+  border-color: $support-error;
+}
+
+.soc-pb-node__head {
+  display: flex;
+  gap: $spacing-03;
+  align-items: center;
+  min-width: 0;
+}
+
+.soc-pb-node__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  background: $layer-accent-01;
+
+  svg {
+    fill: $icon-primary;
+  }
+}
+
+.soc-pb-node__title {
+  @include type.type-style('body-compact-01');
+
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.soc-pb-node__status {
+  flex: none;
+  fill: $icon-secondary;
+}
+
+.soc-pb-node--pass .soc-pb-node__status {
+  fill: $support-success;
+}
+
+.soc-pb-node--stop .soc-pb-node__status,
+.soc-pb-node--failed .soc-pb-node__status {
+  fill: $support-error;
+}
+
+.soc-pb-node--warn .soc-pb-node__status {
+  fill: $support-warning;
+}
+
+.soc-pb-node--running .soc-pb-node__status {
+  fill: $interactive;
+}
+
+.soc-pb-node__task,
+.soc-pb-node__words {
+  @include type.type-style('label-01');
+
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.soc-pb-node__result {
+  @include type.type-style('label-01');
+
+  display: flex;
+  gap: $spacing-02;
+  align-items: center;
+  min-width: 0;
+}
+
+.soc-pb-node__task {
+  color: $text-secondary;
+}
+
+.soc-pb-node__foot {
+  display: flex;
+  gap: $spacing-03;
+  align-items: flex-end;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.soc-pb-node__result {
+  color: $text-secondary;
+
+  &.ask-tone--stop {
+    color: $text-error;
+  }
+
+  &.ask-tone--warn {
+    color: $support-warning;
+  }
+
+  &.ask-tone--pass {
+    color: $support-success;
+  }
+}
+
+.soc-pb-node--running .soc-pb-node__result {
+  color: $link-primary;
+}
+
+.soc-pb-node__time {
+  @include type.type-style('label-01');
+
+  flex: none;
+  color: $text-secondary;
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.soc-pb-node__severity {
+  @include type.type-style('label-01');
+
+  padding: 0 $spacing-03;
+  color: $text-on-color;
+  border-radius: 1rem;
+}
+
+.soc-pb-handle.react-flow__handle {
+  min-width: 0;
+  min-height: 0;
+  width: 1px;
+  height: 1px;
+  background: transparent;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+// The links: grey and dashed ahead of the run, solid behind it, blue and moving into the task
+// that's running.
+.soc-pb-edge .react-flow__edge-path {
+  stroke-width: 1.5;
+}
+
+.soc-pb-edge--idle .react-flow__edge-path {
+  stroke: #6f6f6f;
+  stroke-dasharray: 4 4;
+}
+
+.soc-pb-edge--done .react-flow__edge-path {
+  stroke: #8d8d8d;
+}
+
+.soc-pb-edge--live .react-flow__edge-path {
+  stroke: #4589ff;
+  stroke-width: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .soc-pb .react-flow__edge.animated path {
+    animation: none;
+  }
+}
+
+.soc-pb .react-flow__controls {
+  box-shadow: none;
+  border: 1px solid $border-subtle-01;
+
+  .react-flow__controls-button {
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    background: $layer-02;
+    border: 0;
+    border-bottom: 1px solid $border-subtle-01;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    &:hover {
+      background: $layer-hover-02;
+    }
+
+    svg {
+      max-width: 0.75rem;
+      max-height: 0.75rem;
+      fill: $icon-primary;
+    }
+  }
+}
+
+.soc-pb__legend {
+  @include type.type-style('label-01');
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-03 $spacing-06;
+  align-items: center;
+  padding: $spacing-03 $spacing-05;
+  color: $text-secondary;
+  border-top: 1px solid $border-subtle-01;
+}
+
+.soc-pb__key {
+  display: inline-flex;
+  gap: $spacing-03;
+  align-items: center;
+
+  &::before {
+    width: 0.75rem;
+    height: 0.75rem;
+    content: '';
+  }
+}
+
+.soc-pb__key--adapter::before {
+  background: $pb-adapter;
+}
+
+.soc-pb__key--base::before {
+  background: $pb-base;
+}
+
+.soc-pb__key--off::before {
+  border: 1px dashed $border-strong-01;
+}
+
+.soc-pb__surface {
+  height: 100%;
+}
+
+// React Flow's credit, which its authors ask an app that doesn't pay for Pro to keep, in the
+// page's quiet colours.
+.soc-pb .react-flow__attribution,
+.try-flow .react-flow__attribution {
+  padding: 0 $spacing-02;
+  background: transparent;
+
+  a {
+    color: $text-helper;
+    font-size: 0.625rem;
+  }
+}
+
+.soc-pb__hint {
+  margin-inline-start: auto;
+}

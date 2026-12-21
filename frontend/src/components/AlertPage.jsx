@@ -28,6 +28,7 @@ import { Starting } from './Shared'
 import { ICONS } from './Trace'
 import AlertEvidence from './AlertEvidence'
 import TriageTrace, { TriagePanel } from './TriageTrace'
+import TriagePlaybook from './TriagePlaybook'
 import { Technique, findingRows } from './Findings'
 import { OutcomeTags } from './Outcome'
 
@@ -405,7 +406,7 @@ function Start({ plan, config, checks, setChecks, policy, setPolicy, onRun }) {
       </h2>
       <p className="ask-start__hint">
         {plural(plan.length, 'call', 'calls')} to one model, each with a different adapter switched on, or none for the
-        case note. Watch each light up beside the alert.
+        case note. Watch each task light up in the playbook above.
       </p>
       <div className="soc-start__actions">
         <Button kind="primary" size="md" renderIcon={Play} onClick={onRun} disabled={!config.model_enabled}>
@@ -603,6 +604,23 @@ export default function AlertPage({ id }) {
             <article className="ask-turn" aria-label={`Alert ${alert.id}`}>
               <ScenarioNote id={alert.id} />
               <AlertEvidence alert={alert} sentences={sentences} />
+            </article>
+          </div>
+        </div>
+
+        <div className="ask__wide soc-pb-band">
+          <TriagePlaybook
+            alert={alert}
+            run={run}
+            steps={steps}
+            onPick={(step) => setPanel({ run: true, step })}
+            onDetails={() => setPanel({ run: true, step: null })}
+          />
+        </div>
+
+        <div className="ask__col">
+          <div className="try-log ask-log">
+            <div className="ask-turn soc-alert__reply">
 
               {!run ? (
                 <Start
@@ -674,7 +692,7 @@ export default function AlertPage({ id }) {
                   </div>
                 </div>
               )}
-            </article>
+            </div>
           </div>
         </div>
 
