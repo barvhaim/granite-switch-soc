@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import UTC
+
 import pytest
 
 from app import reference
@@ -52,3 +54,20 @@ def test_names_for_ids():
     assert reference.tactic("TA0002")["name"] == "Execution"
     assert reference.cwe("CWE-79")["name"].startswith("Improper Neutralization of Input")
     assert reference.cwe("CWE-0")["known"] is False
+
+
+def test_fresh_moves_the_queue_to_now_keeping_its_gaps():
+    from datetime import datetime
+
+    from app.main import fresh
+
+    alerts = [
+        {"id": "a", "time": "2026-01-01T08:00:00Z"},
+        {"id": "b", "time": "2026-01-01T06:30:00Z"},
+        {"id": "c"},
+    ]
+    out = fresh(alerts, now=datetime(2026, 12, 21, 12, 0, tzinfo=UTC))
+    assert out[0]["time"] == "2026-12-21T11:54:00Z"
+    assert out[1]["time"] == "2026-12-21T10:24:00Z"
+    assert out[2] == {"id": "c"}
+    assert alerts[0]["time"] == "2026-01-01T08:00:00Z"

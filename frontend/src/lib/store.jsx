@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { getConfig } from '../api/client'
-import { getAdapters, triage } from '../api/soc'
+import { getAdapters, getAlert, triage } from '../api/soc'
 
 // What the whole portal shares: the server's config, the adapter catalog, and each alert's
 // triage run. A run lives here rather than in the alert page, so leaving the page doesn't
@@ -43,13 +43,16 @@ export function StoreProvider({ children }) {
 
   const update = useCallback((id, fn) => setRuns((all) => ({ ...all, [id]: fn(all[id]) })), [])
 
+  // A run is kept under its alert's id, or under its own key for a replay beside it, such as
+  // the same alert with one check off.
   const startTriage = useCallback(
-    async (alert, { checks, policy } = {}) => {
-      controllers.current[alert.id]?.abort()
+    async (alert, { checks, policy, key = alert.id } = {}) => {
+      controllers.current[key]?.abort()
       const controller = new AbortController()
-      controllers.current[alert.id] = controller
+      controllers.current[key] = controller
       const started = Date.now()
-      update(alert.id, () => ({ status: 'running', events: [], result: null, error: '', checks, started }))
+      const about = { id: alert.id, kind: alert.kind, title: alert.title }
+      update(key, () => ({ status: 'running', events: [], result: null, error: '', checks, started, alert: about }))
       try {
         await triage({
           alert,
@@ -57,7 +60,7 @@ export function StoreProvider({ children }) {
           policy,
           signal: controller.signal,
           onEvent: (event) =>
-            update(alert.id, (run) => {
+            update(key, (run) => {
               if (event.type === 'result') return { ...run, result: event, status: 'done' }
               if (event.type === 'error') return { ...run, error: event.message, status: 'error' }
               if (event.type === 'starting') return { ...run, waiting: event }
@@ -66,23 +69,62 @@ export function StoreProvider({ children }) {
               return { ...run, waiting: null, events: [...run.events, { ...event, ...seen }] }
             }),
         })
-        update(alert.id, (run) =>
+        update(key, (run) =>
           run.status === 'running' ? { ...run, status: run.result ? 'done' : 'error', error: run.error || (run.result ? '' : 'The triage ended early.') } : run,
         )
       } catch (error) {
         if (error.name === 'AbortError') {
-          update(alert.id, (run) => ({ ...run, status: 'stopped', waiting: null }))
+          update(key, (run) => ({ ...run, status: 'stopped', waiting: null }))
         } else {
-          update(alert.id, (run) => ({ ...run, status: 'error', error: error.message, waiting: null }))
+          update(key, (run) => ({ ...run, status: 'error', error: error.message, waiting: null }))
         }
       } finally {
-        update(alert.id, (run) => ({ ...run, finished: Date.now() }))
+        update(key, (run) => ({ ...run, finished: Date.now() }))
+        if (controllers.current[key] === controller) delete controllers.current[key]
       }
     },
     [update],
   )
 
-  const stopTriage = useCallback((id) => controllers.current[id]?.abort(), [])
+  const stopTriage = useCallback((key) => controllers.current[key]?.abort(), [])
+
+  // The whole queue, a few alerts at a time: each is fetched whole (the list has only what the
+  // table shows), then triaged as the alert page would. { ids, done, failed, running } while it
+  // goes, and after, until the next.
+  const [batch, setBatch] = useState(null)
+  const batchRef = useRef(null)
+  const triageAll = useCallback(
+    async (ids, { together = 2 } = {}) => {
+      const token = { stopped: false, ids }
+      batchRef.current = token
+      setBatch({ ids, done: 0, failed: 0, running: true, started: Date.now() })
+      const mine = (fn) => setBatch((b) => (batchRef.current === token ? fn(b) : b))
+      const left = [...ids]
+      const worker = async () => {
+        while (left.length && !token.stopped) {
+          const id = left.shift()
+          let ok = true
+          try {
+            const alert = await getAlert(id)
+            if (token.stopped) break
+            await startTriage(alert)
+          } catch {
+            ok = false
+          }
+          mine((b) => ({ ...b, done: b.done + 1, failed: b.failed + (ok ? 0 : 1) }))
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(together, ids.length) }, worker))
+      mine((b) => ({ ...b, running: false, stopped: token.stopped, finished: Date.now() }))
+    },
+    [startTriage],
+  )
+  const stopBatch = useCallback(() => {
+    const token = batchRef.current
+    if (!token) return
+    token.stopped = true
+    for (const id of token.ids) controllers.current[id]?.abort()
+  }, [])
 
   // A workbench tool's call, for the header's mark: { at: adapter, busy } while it runs.
   const [tool, setTool] = useState({ at: null, busy: false })
@@ -101,8 +143,8 @@ export function StoreProvider({ children }) {
   }, [runs])
 
   const value = useMemo(
-    () => ({ config, configError, catalog, runs, startTriage, stopTriage, triageModel, tool, setTool }),
-    [config, configError, catalog, runs, startTriage, stopTriage, triageModel, tool],
+    () => ({ config, configError, catalog, runs, startTriage, stopTriage, batch, triageAll, stopBatch, triageModel, tool, setTool }),
+    [config, configError, catalog, runs, startTriage, stopTriage, batch, triageAll, stopBatch, triageModel, tool],
   )
   return <Store.Provider value={value}>{children}</Store.Provider>
 }

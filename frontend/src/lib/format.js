@@ -87,6 +87,15 @@ export const attackUrl = (id) => {
   return `https://attack.mitre.org/techniques/${t}/${sub ? `${sub}/` : ''}`
 }
 
+export const tacticUrl = (id) => `https://attack.mitre.org/tactics/${id}/`
+
+// A longer wait, as a person says it: "48 s", "2 min 10 s".
+export const span = (v) => {
+  const s = Math.round(v / 1000)
+  if (s < 60) return `${s} s`
+  return `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`
+}
+
 export const cweUrl = (id) => `https://cwe.mitre.org/data/definitions/${String(id).replace('CWE-', '')}.html`
 
 // The entity fields worth a label, in the order an analyst scans them.

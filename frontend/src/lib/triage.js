@@ -224,3 +224,22 @@ export function summarizeRun(run, steps, kind) {
   }
   return { tone: 'pass', text: `Triaged in ${steps_}`, took }
 }
+
+// How much of the model a run used: its adapter calls (Sentence Gate is one a sentence, Sentence
+// Link one a sentence it passes, Correction only when Detection flags the note), the base
+// model's, and the time its steps took.
+export function usageOf(run) {
+  let adapter = 0
+  let base = 0
+  let took = 0
+  for (const e of run?.events ?? []) {
+    if (e.type !== 'step' || e.status !== 'completed') continue
+    const o = e.output ?? {}
+    took += e.duration_ms ?? 0
+    if (e.step === 'note') base += 1
+    else if (e.step === 'sentences') adapter += (o.gate_calls ?? o.sentences?.length ?? 0) + (o.link_calls ?? 0)
+    else if (e.step === 'note_facts') adapter += o.correction_trace ? 2 : 1
+    else adapter += 1
+  }
+  return { adapter, base, took }
+}

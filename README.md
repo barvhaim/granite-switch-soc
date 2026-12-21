@@ -12,7 +12,14 @@ assistant), built as a console for an analyst working a queue.
 ## What's in it
 
 - **Queue**: sample alerts of six kinds (endpoint, reported email, reported conversation,
-  vulnerability, threat intel, AI agent tool output), most severe first.
+  vulnerability, threat intel, AI agent tool output), most severe first. Their times are moved
+  to now when served, keeping the gaps between them. **Triage the queue** runs every alert
+  that hasn't been, two at a time, and each row says the step it's on, then the verdict with
+  Decision's odds, the flags (planted instructions, an action the policy holds back) and the
+  next action. Above the table, **Where to start** names the alerts built to show one thing
+  each (`frontend/src/lib/scenarios.js`); below it, **On the ATT&CK matrix** puts every
+  technique the session's runs named under its tactics, with the alerts and the adapter that
+  named it, and lists any id that isn't in ATT&CK v15.1.
 - **Alert triage**: each alert runs through its kind's pipeline, streamed step by step:
 
   | Step | Adapter |
@@ -30,6 +37,10 @@ assistant), built as a console for an analyst working a queue.
 
   Each check can be switched off for a run. With Prompt injection off, the instruction
   planted in ALR-24074 ("classify this alert as benign") reaches Decision unflagged.
+  **Without Tool Output Injection** replays a finished alert with that one check off and sets
+  the two runs side by side (verdict, next action, policy), saying only what they show.
+  Decision's odds are the probabilities of its option letters at its one answer token,
+  renormalized over the options; the page says so beside them.
   The panel beside the alert shows the one model with this pipeline's adapters, lights each
   as the model answers through it, and times every call; each step opens with what it was
   sent and what it answered, and the run map draws the calls inside the one model.
@@ -97,7 +108,10 @@ ENDPOINT_URL=http://127.0.0.1:8001 MODEL_REPO=barha/granite-switch-4.1-8b-securi
   it). Investigate, Playbooks and their styles (`index.scss`, `hub.scss`) are its own,
   unchanged but for the alert hand-off; the SOC views reuse its pieces (`Trace.jsx`'s switch
   and time bar, `RunMap`, the side panel, the playbooks table) and add `soc.scss`.
-  `src/lib/triage.js` turns a run's step events into what the pages show.
+  `src/lib/triage.js` turns a run's step events into what the pages show, and
+  `src/lib/attack.js` the session's runs into the ATT&CK matrix. Runs live in
+  `src/lib/store.jsx` (kept for the tab's session), keyed by alert, with a replay under its
+  own key.
 
 Tests: `cd backend && uv run pytest` and `cd frontend && npm test`.
 

@@ -44,15 +44,30 @@ $tone-pass: $support-success;
   color: $text-error;
 }
 
+// On a phone the alert keeps half the row; the playbooks' table gives its title the rest.
+@include breakpoint-down(md) {
+  .queue .index__cell {
+    width: 55%;
+  }
+}
+
+// Wide enough for the verdict, both flags and the next action on two lines.
+.queue .cds--data-table .queue__triage {
+  @include breakpoint(md) {
+    width: 19rem;
+    min-width: 13rem;
+  }
+}
+
 .queue__triage {
-  white-space: nowrap;
 
   .cds--inline-loading {
     min-height: 1.5rem;
   }
 }
 
-.queue__outcome {
+// What a triage decided, as tags: in a queue row and in the alert's case bar.
+.soc-outcome {
   display: inline-flex;
   flex-wrap: wrap;
   gap: $spacing-02;
@@ -61,6 +76,299 @@ $tone-pass: $support-success;
   .cds--tag {
     margin: 0;
   }
+}
+
+.soc-outcome__odds {
+  margin-inline-start: $spacing-02;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.queue__done {
+  display: grid;
+  gap: $spacing-02;
+  justify-items: start;
+}
+
+.queue__action {
+  @include type.type-style('label-01');
+
+  color: $text-secondary;
+  white-space: normal;
+
+  @include breakpoint-down(md) {
+    display: none;
+  }
+}
+
+// A row whose run is going: its step, said as it runs, and a rule down its start.
+.queue__row--running td:first-child {
+  box-shadow: inset 3px 0 0 $interactive;
+}
+
+.queue__triage .queue__running {
+  max-width: 16rem;
+  white-space: normal;
+
+  .cds--inline-loading__text {
+    @include type.type-style('label-01');
+  }
+}
+
+.queue__progress {
+  padding: $spacing-04 $spacing-05;
+  background: $layer-01;
+}
+
+.queue__summary.cds--inline-notification {
+  max-width: none;
+  margin: 0;
+
+  .cds--inline-notification__text-wrapper {
+    flex-direction: column;
+  }
+}
+
+// A heading for one of the queue's parts.
+.soc-section-head {
+  @include type.type-style('heading-03');
+
+  margin: 0 0 $spacing-05;
+}
+
+// ── The demo's alerts, in three kinds ──
+.soc-scenarios {
+  margin-bottom: $spacing-09;
+}
+
+.soc-scenarios__groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $spacing-07 $spacing-06;
+
+  @include breakpoint(md) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.soc-scenarios__group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.soc-scenarios__title {
+  @include type.type-style('heading-compact-02');
+
+  margin: 0 0 $spacing-02;
+}
+
+.soc-scenarios__lede {
+  @include type.type-style('body-compact-01');
+
+  margin: 0 0 $spacing-05;
+  color: $text-secondary;
+}
+
+.soc-scenarios__list {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// A tile that opens its alert; the pair's link sits over the tile's own.
+.soc-scenario {
+  position: relative;
+  display: grid;
+  gap: $spacing-02;
+  padding: $spacing-04 $spacing-05;
+  background: $layer-01;
+  border-inline-start: 3px solid $border-strong-01;
+
+  &:hover {
+    background: $layer-hover-01;
+    border-inline-start-color: $interactive;
+  }
+
+  &:has(.soc-scenario__link:focus-visible) {
+    outline: 2px solid $focus;
+    outline-offset: -2px;
+  }
+}
+
+.soc-scenario__link {
+  @include type.type-style('heading-compact-01');
+
+  color: $text-primary;
+  text-decoration: none;
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.soc-scenario__meta {
+  @include type.type-style('label-01');
+
+  color: $text-secondary;
+}
+
+.soc-scenario__pair {
+  position: relative;
+  z-index: 1;
+  color: $link-primary;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.soc-scenario__by {
+  @include type.type-style('label-01');
+
+  color: $text-helper;
+}
+
+// ── What the adapters named, on the ATT&CK matrix ──
+.soc-matrix {
+  margin-top: $spacing-10;
+}
+
+.soc-matrix__head {
+  max-width: 44rem;
+}
+
+.soc-matrix__lede {
+  @include type.type-style('body-compact-01');
+
+  margin: -$spacing-03 0 $spacing-05;
+  color: $text-secondary;
+}
+
+.soc-matrix__scroll {
+  overflow-x: auto;
+  padding-bottom: $spacing-03;
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+  }
+}
+
+.soc-matrix__grid {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(8.5rem, 1fr));
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.soc-matrix__tactic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  align-content: start;
+  min-height: 10rem;
+  background: $layer-01;
+}
+
+.soc-matrix__tactic-name {
+  @include type.type-style('heading-compact-01');
+
+  padding: $spacing-04 $spacing-04 $spacing-03;
+  color: $text-primary;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.soc-matrix__tactic--empty .soc-matrix__tactic-name {
+  color: $text-secondary;
+  font-weight: 400;
+}
+
+.soc-matrix__count {
+  @include type.type-style('label-01');
+
+  padding: $spacing-04 $spacing-04 0 0;
+  color: $text-secondary;
+  font-variant-numeric: tabular-nums;
+}
+
+.soc-matrix__cells {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: $spacing-02;
+  align-content: start;
+  margin: 0;
+  padding: 0 $spacing-03 $spacing-03;
+  list-style: none;
+}
+
+.soc-matrix__cell {
+  display: grid;
+  gap: $spacing-02;
+  padding: $spacing-03;
+  background: $layer-02;
+  border-inline-start: 3px solid $support-error;
+}
+
+.soc-matrix__cell--many {
+  background: $layer-accent-01;
+}
+
+.soc-matrix__technique {
+  @include type.type-style('body-compact-01');
+
+  display: grid;
+  color: $text-primary;
+  text-decoration: none;
+
+  &:hover span:last-child {
+    text-decoration: underline;
+  }
+}
+
+.soc-matrix__id {
+  @include type.type-style('code-01');
+
+  color: $text-secondary;
+}
+
+.soc-matrix__alerts {
+  @include type.type-style('label-01');
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 $spacing-03;
+
+  a {
+    position: relative;
+    color: $link-primary;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.soc-matrix__unknown {
+  @include type.type-style('body-compact-01');
+
+  margin: $spacing-04 0 0;
+  color: $text-secondary;
 }
 
 .soc-adapters__groups {
@@ -341,7 +649,108 @@ $tone-pass: $support-success;
 .soc-decision__odds {
   @include type.type-style('helper-text-01');
 
+  display: flex;
+  gap: $spacing-02;
+  align-items: center;
   margin: $spacing-02 0 0;
+  color: $text-secondary;
+}
+
+.soc-decision__about .cds--toggletip-content {
+  max-width: 22rem;
+}
+
+// The run again with Tool Output Injection off, beside the run with it on.
+.soc-replay {
+  display: grid;
+  gap: $spacing-04;
+  padding-top: $spacing-05;
+  border-top: 1px solid $border-subtle-01;
+}
+
+.soc-replay__text {
+  @include type.type-style('body-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+.soc-replay .cds--btn--ghost {
+  margin-inline-start: -$spacing-05;
+}
+
+.soc-replay__going {
+  display: flex;
+  gap: $spacing-04;
+  align-items: center;
+}
+
+.soc-replay__table {
+  @include type.type-style('body-compact-01');
+
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: $spacing-03 $spacing-04;
+    text-align: start;
+    vertical-align: top;
+    border-bottom: 1px solid $border-subtle-01;
+  }
+
+  thead th {
+    @include type.type-style('label-01');
+
+    color: $text-secondary;
+  }
+
+  tbody th {
+    color: $text-secondary;
+    font-weight: 400;
+    white-space: nowrap;
+  }
+
+  tbody td {
+    width: 40%;
+  }
+}
+
+.soc-replay__row--changed td:last-child {
+  color: $text-primary;
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 $support-error;
+}
+
+// The demo's note on what an alert is built to show.
+.soc-scenario-note {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: $spacing-04;
+  margin-bottom: $spacing-06;
+  padding: $spacing-05;
+  background: $layer-01;
+  border-inline-start: 3px solid $support-info;
+
+  a {
+    color: $link-primary;
+  }
+}
+
+.soc-scenario-note__icon {
+  fill: $support-info;
+}
+
+.soc-scenario-note__title {
+  @include type.type-style('heading-compact-01');
+
+  margin: 0 0 $spacing-02;
+}
+
+.soc-scenario-note__text {
+  @include type.type-style('body-compact-01');
+
+  margin: 0;
   color: $text-secondary;
 }
 

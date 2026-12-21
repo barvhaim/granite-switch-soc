@@ -9,13 +9,17 @@ import {
   Tag,
   TextArea,
   Toggle,
+  Toggletip,
+  ToggletipButton,
+  ToggletipContent,
 } from '@carbon/react'
-import { CheckmarkFilled, ChevronRight, Play, Renew, Timer, WarningAltFilled } from '@carbon/icons-react'
+import { CheckmarkFilled, ChevronRight, Information, Play, Renew, Timer, WarningAltFilled } from '@carbon/icons-react'
 import { getAlert, deepAttack } from '../api/soc'
 import { useStore } from '../lib/store'
 import { Link, useRouter } from '../lib/router'
 import { KIND_LABEL, adapterName, clock, modelCard, modelLabel, ms, pct, plural, verdictLabel } from '../lib/format'
 import { CHECK_NAMES, shortAction, stepsOf, summarizeRun, verdictTone } from '../lib/triage'
+import { scenarioOf } from '../lib/scenarios'
 import { aiExplained } from './AiExplained'
 import { ChatComposer } from './ChatBits'
 import { CopyButton } from './Investigation'
@@ -25,6 +29,7 @@ import { ICONS } from './Trace'
 import AlertEvidence from './AlertEvidence'
 import TriageTrace, { TriagePanel } from './TriageTrace'
 import { Technique, findingRows } from './Findings'
+import { OutcomeTags } from './Outcome'
 
 // One alert, as the conversation lays out a question: the alert as it came in, then Granite
 // Switch's triage of it under the model's mark, a line saying where the run is or what it
@@ -108,6 +113,25 @@ function Callouts({ steps }) {
   )
 }
 
+// How Decision's odds are read, for an expert who asks.
+function OddsAbout() {
+  return (
+    <Toggletip align="top" className="ask-sure__about soc-decision__about">
+      <ToggletipButton label="How the odds are worked out">
+        <Information size={16} />
+      </ToggletipButton>
+      <ToggletipContent>
+        <p>
+          Decision is given the options as letters and answers with one token. The odds are the probabilities the model
+          put on each option’s letter at that token, from its top log-probabilities, scaled to add up to 100% over the
+          options.
+        </p>
+        <p>They show how sure the model was, which isn’t the same as how often it’s right.</p>
+      </ToggletipContent>
+    </Toggletip>
+  )
+}
+
 // Decision's two answers, side by side: what this is, and what to do next.
 function Decision({ steps, kind, onOdds }) {
   const out = (id) => steps.find((s) => s.id === id && s.state?.status === 'completed')?.state.output
@@ -120,16 +144,20 @@ function Decision({ steps, kind, onOdds }) {
         <div className={`soc-decision__item ask-tone--${verdictTone(kind, verdict.key)}`}>
           <p className="soc-decision__label">{kind === 'intel' ? 'Relevance' : 'Verdict'}</p>
           <p className="soc-decision__value">{verdictLabel(kind, verdict.key)}</p>
-          <p className="soc-decision__odds">{pct(verdict.choice.probability)} by Decision</p>
+          <div className="soc-decision__odds">
+            {pct(verdict.choice.probability)} by Decision
+            <OddsAbout />
+          </div>
         </div>
       )}
       {action && (
         <div className="soc-decision__item">
           <p className="soc-decision__label">Next action</p>
           <p className="soc-decision__value soc-decision__value--action">{shortAction(action.choice.option)}</p>
-          <p className="soc-decision__odds">
+          <div className="soc-decision__odds">
             {pct(action.choice.probability)} by Decision, of {action.choices.length} options
-          </p>
+            {!verdict && <OddsAbout />}
+          </div>
         </div>
       )}
       <button type="button" className="ask-link soc-decision__more" aria-haspopup="dialog" onClick={onOdds}>
@@ -227,6 +255,143 @@ function explainRun(run, steps, { modelRepo, onShow }) {
       </>
     ),
   })
+}
+
+export const replayKey = (id) => `${id}:without-injection`
+
+const said = (kind, o) => (o ? `${verdictLabel(kind, o.key)}, ${pct(o.choice.probability)}` : 'Not decided')
+const policySaid = (p) => (!p ? 'Not checked' : p.complies === 'Yes' ? 'Complies' : p.complies === 'No' ? 'Breaks it' : 'Can’t tell')
+
+// The replay in a sentence, claiming only what the two runs show: the one difference between
+// them is the line Tool Output Injection adds to Decision's state.
+function replayVerdict(a, b, changes) {
+  const flagged = a.injection?.injected
+  const odds = a.verdict && b.verdict ? `, at ${pct(a.verdict.choice.probability)} with the check and ${pct(b.verdict.choice.probability)} without` : ''
+  if (changes.length) {
+    return flagged
+      ? `Without the check, Decision ${changes.join(' and ')}. Nothing told it the alert’s text was the attacker’s, and the planted text steered it.`
+      : `Without the check, Decision ${changes.join(' and ')}. The check had found nothing, so its one line in Decision’s state was all that changed.`
+  }
+  return flagged
+    ? `Decision held its answers either way here${odds}. The check still earns its place: it tells the analyst, and any agent acting on the triage, that the alert’s text is the attacker’s.`
+    : `Tool Output Injection didn’t flag this alert, and Decision held its answers either way${odds}.`
+}
+
+// What Decision makes of the alert when Tool Output Injection doesn't read it first: the same
+// alert again, the check off, beside the run with it on.
+function Replay({ alert, run, replay, plan, meta, onReplay, onStop }) {
+  const steps = useMemo(() => stepsOf(replay, plan, meta), [replay, plan, meta])
+  const fresh = replay && replay.started >= run.started
+  const a = run.result
+  const b = fresh ? replay.result : null
+  const going = fresh && replay.status === 'running'
+  const kind = alert.kind
+  const rows = b && [
+    { label: 'Prompt injection', with: a.injection ? (a.injection.injected ? `Flagged, ${pct(a.injection.probability)}` : 'Not found') : 'Not checked', without: 'Switched off' },
+    a.verdict && { label: kind === 'intel' ? 'Relevance' : 'Verdict', with: said(kind, a.verdict), without: said(kind, b.verdict), changed: a.verdict.key !== b.verdict?.key },
+    a.action && {
+      label: 'Next action',
+      with: shortAction(a.action.choice.option),
+      without: b.action ? shortAction(b.action.choice.option) : 'Not picked',
+      changed: a.action.choice.option !== b.action?.choice.option,
+    },
+    a.policy && { label: 'SOC policy', with: policySaid(a.policy), without: policySaid(b.policy), changed: a.policy.complies !== b.policy?.complies },
+  ].filter(Boolean)
+  const changes = []
+  if (b && a.verdict && b.verdict && a.verdict.key !== b.verdict.key) {
+    changes.push(`called it ${verdictLabel(kind, b.verdict.key).toLowerCase()} instead of ${verdictLabel(kind, a.verdict.key).toLowerCase()}`)
+  }
+  if (b && a.action && b.action && a.action.choice.option !== b.action.choice.option) {
+    changes.push(`picked “${shortAction(b.action.choice.option)}” over “${shortAction(a.action.choice.option)}”`)
+  }
+  return (
+    <section className="soc-replay" aria-labelledby="soc-replay-title">
+      <h3 className="soc-section__title" id="soc-replay-title">
+        Without Tool Output Injection
+      </h3>
+      {!b && !going && (
+        <>
+          <p className="soc-replay__text">
+            Run the alert again with the injection check off, so Decision reads the alert’s text without being told
+            whose words it is, and compare what it decides.
+          </p>
+          <div>
+            <Button kind="tertiary" size="sm" renderIcon={Play} onClick={onReplay}>
+              Replay without the check
+            </Button>
+          </div>
+          {fresh && replay.status !== 'done' && replay.status !== 'running' && (
+            <p className="try-call__error">{replay.error || 'The replay stopped before it finished.'}</p>
+          )}
+        </>
+      )}
+      {going && (
+        <div className="soc-replay__going">
+          <InlineLoading description={summarizeRun(replay, steps, kind)?.text ?? 'Replaying…'} />
+          <Button kind="ghost" size="sm" onClick={onStop}>
+            Stop
+          </Button>
+        </div>
+      )}
+      {b && (
+        <>
+          <table className="soc-replay__table">
+            <thead>
+              <tr>
+                <th scope="col">
+                  <span className="cds--visually-hidden">Finding</span>
+                </th>
+                <th scope="col">With the check</th>
+                <th scope="col">Without it</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.label} className={r.changed ? 'soc-replay__row--changed' : undefined}>
+                  <th scope="row">{r.label}</th>
+                  <td>{r.with}</td>
+                  <td>{r.without}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="soc-replay__text">
+            {replayVerdict(a, b, changes)}
+          </p>
+          <div>
+            <Button kind="ghost" size="sm" renderIcon={Renew} onClick={onReplay}>
+              Replay again
+            </Button>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
+
+// The demo's note on an alert built to show one thing, and the alert to compare it with.
+// Not an InlineNotification: Carbon's has no room for a link.
+function ScenarioNote({ id }) {
+  const s = scenarioOf(id)
+  if (!s) return null
+  const other = s.id === id ? s.pair : s.id
+  return (
+    <aside className="soc-scenario-note" aria-label="What this alert shows">
+      <Information size={20} className="soc-scenario-note__icon" aria-hidden="true" />
+      <div>
+        <p className="soc-scenario-note__title">{s.title}</p>
+        <p className="soc-scenario-note__text">
+          {s.watch}
+          {other && (
+            <>
+              {' '}
+              <Link to={`/alerts/${other}`}>Compare it with {other}</Link>.
+            </>
+          )}
+        </p>
+      </div>
+    </aside>
+  )
 }
 
 // Before the first run: what will run, which checks to switch off, and the policy the next
@@ -328,6 +493,7 @@ function DeepPanel({ commands, onClose }) {
 
 export default function AlertPage({ id }) {
   const { config, catalog, runs, startTriage, stopTriage } = useStore()
+  const replay = runs[replayKey(id)]
   const { navigate } = useRouter()
   const [alert, setAlert] = useState(null)
   const [error, setError] = useState('')
@@ -386,6 +552,15 @@ export default function AlertPage({ id }) {
       checks: Object.keys(checks).length ? checks : undefined,
       policy: policy || undefined,
     })
+  const replayIt = () =>
+    startTriage(alert, {
+      key: replayKey(alert.id),
+      checks: { ...(run?.checks ?? {}), injection: false },
+      policy: policy || undefined,
+    })
+  const injectionRan = steps.some((s) => s.id === 'injection' && s.state?.status === 'completed')
+  const canReplay =
+    run?.result && injectionRan && (run.result.injection?.injected || scenarioOf(alert.id)?.replay || replay)
   const summary = summarizeRun(run, steps, alert.kind)
   const sentences = steps.find((s) => s.id === 'sentences' && s.state?.status === 'completed')?.state.output?.sentences
   const note = steps.find((s) => s.id === 'note_facts')?.state?.output?.correction ?? run?.result?.note
@@ -404,12 +579,13 @@ export default function AlertPage({ id }) {
               {alert.title}
             </h1>
             <div className="ask-case__row">
-              <p className="ask-case__meta">
+              <div className="ask-case__meta">
                 <SeverityTag severity={alert.severity} />
                 <span>{alert.id}</span>
                 <span>{KIND_LABEL[alert.kind]}</span>
                 <span>Seen {clock(alert.time)}</span>
-              </p>
+                {!running && <OutcomeTags run={run} kind={alert.kind} />}
+              </div>
               <div className="ask-case__actions">
                 {note && !running && <CopyButton text={note} label="Copy case note" />}
                 {run && !running && (
@@ -425,6 +601,7 @@ export default function AlertPage({ id }) {
         <div className="ask__col">
           <div className="try-log ask-log">
             <article className="ask-turn" aria-label={`Alert ${alert.id}`}>
+              <ScenarioNote id={alert.id} />
               <AlertEvidence alert={alert} sentences={sentences} />
 
               {!run ? (
@@ -465,6 +642,17 @@ export default function AlertPage({ id }) {
                       <Decision steps={steps} kind={alert.kind} onOdds={() => setPanel({ run: true, step: 'verdict' })} />
                       <Findings steps={steps} kind={alert.kind} />
                       <CaseNote steps={steps} result={run.result} />
+                      {canReplay && !running && (
+                        <Replay
+                          alert={alert}
+                          run={run}
+                          replay={replay}
+                          plan={plan}
+                          meta={config.triage.steps}
+                          onReplay={replayIt}
+                          onStop={() => stopTriage(replayKey(alert.id))}
+                        />
+                      )}
                       {run.error && <p className="try-call__error">{run.error}</p>}
                       {run.status === 'stopped' && !run.result && <p className="ask-answer">Stopped before it finished.</p>}
                       {running && (

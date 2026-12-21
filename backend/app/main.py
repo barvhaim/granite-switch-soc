@@ -20,6 +20,7 @@ import threading
 import time
 from collections import Counter
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -95,6 +96,29 @@ def load_alerts(path: Path) -> dict[str, Any]:
 
 
 QUEUE_FIELDS = ("id", "kind", "title", "severity", "source", "rule", "time", "summary", "entity")
+
+# The newest sample alert is this old whenever the queue is read, and the rest keep their gaps
+# to it, so the queue looks like this morning's on any day it's shown.
+NEWEST_AGE = timedelta(minutes=6)
+
+
+def _when(stamp: str) -> datetime:
+    return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+
+
+def fresh(alerts: list[dict], now: datetime | None = None) -> list[dict]:
+    """The alerts with their times moved together so the newest is NEWEST_AGE ago."""
+    stamped = [a for a in alerts if a.get("time")]
+    if not stamped:
+        return alerts
+    newest = max(_when(a["time"]) for a in stamped)
+    shift = (now or datetime.now(UTC)) - NEWEST_AGE - newest
+    return [
+        {**a, "time": (_when(a["time"]) + shift).isoformat().replace("+00:00", "Z")}
+        if a.get("time")
+        else a
+        for a in alerts
+    ]
 
 
 def playbook_meta(p: corpus_module.Playbook, sections: list[str]) -> dict[str, Any]:
@@ -331,12 +355,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         queue = request.app.state.queue
         return {
             "organization": queue["organization"],
-            "items": [{k: a.get(k) for k in QUEUE_FIELDS} for a in queue["alerts"]],
+            "items": [{k: a.get(k) for k in QUEUE_FIELDS} for a in fresh(queue["alerts"])],
         }
 
     @app.get("/api/alerts/{alert_id}")
     def alert(alert_id: str, request: Request) -> dict[str, Any]:
-        for a in request.app.state.queue["alerts"]:
+        for a in fresh(request.app.state.queue["alerts"]):
             if a["id"] == alert_id:
                 return a
         raise HTTPException(status_code=404, detail="No such alert.")
