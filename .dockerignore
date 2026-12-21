@@ -1,0 +1,13 @@
+# Only what the image copies. Never a .env: settings come from the environment.
+**/.env
+**/*.env
+**/.venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.DS_Store
+.git
+frontend/dist
+backend/tests
+scripts

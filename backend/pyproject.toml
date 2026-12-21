@@ -1,0 +1,68 @@
+[project]
+name = "granite-switch-soc"
+version = "0.1.0"
+description = "A SOC analyst portal where every model step, from triage to the case note's checks, is an adapter on one Granite Switch model"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.34",
+    "pydantic>=2.10",
+    "pydantic-settings>=2.7",
+    # The SOC, guardian and decision adapters are called directly, by name, so every request
+    # the page shows is the one the endpoint got.
+    "httpx>=0.28",
+    # The playbook assistant's RAG adapters go through Mellea's intrinsics, which mark
+    # sentence boundaries and decode citations as each io.yaml describes. Pinned: the
+    # intrinsic API moves.
+    "mellea==0.8.0",
+    "huggingface-hub>=0.27",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# Dense retrieval beside BM25 for the playbook assistant: Granite Embedding's vectors in a
+# ChromaDB collection. It brings torch, so it's opt-in; without it retrieval is BM25 alone.
+dense = [
+    "sentence-transformers>=5.0",
+    "chromadb>=1.0",
+    "torch>=2.4",
+]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "ruff>=0.9",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# A table of descriptions, one adapter per entry.
+"app/catalog.py" = ["E501"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
