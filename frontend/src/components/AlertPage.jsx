@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Accordion,
-  AccordionItem,
   Button,
-  IconButton,
   InlineLoading,
   InlineNotification,
   Tag,
@@ -13,11 +10,11 @@ import {
   ToggletipButton,
   ToggletipContent,
 } from '@carbon/react'
-import { CheckmarkFilled, ChevronRight, Information, Play, Renew, Timer, WarningAltFilled } from '@carbon/icons-react'
+import { CheckmarkFilled, ChevronRight, Information, Play, Renew, Settings, WarningAltFilled } from '@carbon/icons-react'
 import { getAlert, deepAttack } from '../api/soc'
 import { useStore } from '../lib/store'
 import { Link, useRouter } from '../lib/router'
-import { KIND_LABEL, adapterName, clock, modelCard, modelLabel, ms, pct, plural, verdictLabel } from '../lib/format'
+import { KIND_LABEL, adapterName, clock, modelCard, modelLabel, ms, pct, verdictLabel } from '../lib/format'
 import { CHECK_NAMES, shortAction, stepsOf, summarizeRun, verdictTone } from '../lib/triage'
 import { scenarioOf } from '../lib/scenarios'
 import { aiExplained } from './AiExplained'
@@ -25,17 +22,15 @@ import { ChatComposer } from './ChatBits'
 import { CopyButton } from './Investigation'
 import { SidePanel } from './Evidence'
 import { Starting } from './Shared'
-import { ICONS } from './Trace'
 import AlertEvidence from './AlertEvidence'
-import TriageTrace, { TriagePanel } from './TriageTrace'
+import { TriagePanel } from './TriageTrace'
 import TriagePlaybook from './TriagePlaybook'
 import { Technique, findingRows } from './Findings'
-import { OutcomeTags } from './Outcome'
 
-// One alert, as the conversation lays out a question: the alert as it came in, then Granite
-// Switch's triage of it under the model's mark, a line saying where the run is or what it
-// decided, and the findings. The steps light up beside it, and each opens in the run panel
-// with what it was sent. A question about the alert goes to Investigate, with the alert.
+// One alert, top to bottom: the playbook that triages it (run from its header, each task
+// lighting up as it runs), what the triage decided, then the alert as it came in, to check
+// the answer against. A task opens in the run panel with what it was sent. A question about
+// the alert goes to Investigate, with the alert.
 
 export const SEVERITY_TAG = { critical: 'red', high: 'magenta', medium: 'purple', low: 'cool-gray' }
 
@@ -44,39 +39,6 @@ export function SeverityTag({ severity, size = 'sm' }) {
     <Tag type={SEVERITY_TAG[severity] ?? 'gray'} size={size}>
       {severity[0].toUpperCase() + severity.slice(1)}
     </Tag>
-  )
-}
-
-const TONE_ICONS = { ...ICONS, none: ICONS.waiting }
-
-function Status({ summary, open, onOpen }) {
-  const { tone, text, by, took } = summary
-  const Icon = TONE_ICONS[tone] ?? ICONS.pass
-  return (
-    <div className={`ask-status ask-tone--${tone}`}>
-      <Icon size={16} className="ask-status__icon" aria-hidden="true" />
-      <span className="ask-status__text">
-        {text}
-        {by && <span className="ask-status__by">{by}</span>}
-      </span>
-      {took > 0 && (
-        <span className="ask-status__time">
-          <Timer size={16} aria-hidden="true" />
-          {ms(took)}
-        </span>
-      )}
-      <button
-        type="button"
-        className="ask-link ask-status__more"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={`How it ran: ${text}`}
-        onClick={onOpen}
-      >
-        How it ran
-        <ChevronRight size={16} aria-hidden="true" />
-      </button>
-    </div>
   )
 }
 
@@ -133,12 +95,15 @@ function OddsAbout() {
   )
 }
 
-// Decision's two answers, side by side: what this is, and what to do next.
+// Decision's two answers, side by side: what this is, and what to do next, over the evidence
+// the checks gave it.
 function Decision({ steps, kind, onOdds }) {
   const out = (id) => steps.find((s) => s.id === id && s.state?.status === 'completed')?.state.output
   const verdict = out('verdict')
   const action = out('action')
-  if (!verdict && !action) return null
+  // An injection found has its own callout above; the action is the answer itself.
+  const rows = findingRows(steps, kind).filter((r) => r.id !== 'action' && !(r.id === 'injection' && r.tone === 'stop'))
+  if (!verdict && !action && !rows.length) return null
   return (
     <div className={`soc-decision${verdict && action ? '' : ' soc-decision--one'}`}>
       {verdict && (
@@ -161,10 +126,25 @@ function Decision({ steps, kind, onOdds }) {
           </div>
         </div>
       )}
-      <button type="button" className="ask-link soc-decision__more" aria-haspopup="dialog" onClick={onOdds}>
-        See the odds of every option
-        <ChevronRight size={16} aria-hidden="true" />
-      </button>
+      {rows.length > 0 && (
+        <dl className="soc-evidence-list" aria-label="What the checks found">
+          {rows.map((r) => (
+            <div key={r.id} className={`soc-evidence-list__row${r.tone ? ` ask-tone--${r.tone}` : ''}`}>
+              <dt>{r.label}</dt>
+              <dd>
+                {r.value}
+                {r.note && <span className="soc-evidence-list__note">{r.note}</span>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {(verdict || action) && (
+        <button type="button" className="ask-link soc-decision__more" aria-haspopup="dialog" onClick={onOdds}>
+          See the odds of every option
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+      )}
     </div>
   )
 }
@@ -216,27 +196,6 @@ function CaseNote({ steps, result }) {
       <div className="ask-reply__actions">
         <CopyButton text={shown} label="Copy case note" />
       </div>
-    </section>
-  )
-}
-
-function Findings({ steps, kind }) {
-  const rows = findingRows(steps, kind).filter((r) => r.id !== 'action')
-  if (!rows.length) return null
-  return (
-    <section className="soc-findings" aria-label="Findings">
-      <h3 className="soc-section__title">What the checks found</h3>
-      <dl className="soc-findings__list">
-        {rows.map((r) => (
-          <div key={r.id} className={`soc-findings__row${r.tone ? ` ask-tone--${r.tone}` : ''}`}>
-            <dt>{r.label}</dt>
-            <dd>
-              {r.value}
-              {r.note && <span className="soc-findings__note">{r.note}</span>}
-            </dd>
-          </div>
-        ))}
-      </dl>
     </section>
   )
 }
@@ -395,57 +354,79 @@ function ScenarioNote({ id }) {
   )
 }
 
-// Before the first run: what will run, which checks to switch off, and the policy the next
-// action is held to.
-function Start({ plan, config, checks, setChecks, policy, setPolicy, onRun }) {
+// The playbook's run controls: its settings, then the one action the run can take now.
+function RunControls({ run, config, settings, onSettings, onRun, onStop, onDetails }) {
+  if (run?.status === 'running') {
+    return (
+      <Button kind="secondary" size="sm" onClick={onStop}>
+        Stop
+      </Button>
+    )
+  }
+  return (
+    <>
+      {run && (
+        <Button kind="ghost" size="sm" onClick={onDetails}>
+          Run details
+        </Button>
+      )}
+      <Button
+        kind="ghost"
+        size="sm"
+        renderIcon={Settings}
+        aria-expanded={settings}
+        aria-controls="soc-pb-settings"
+        onClick={onSettings}
+      >
+        Checks and policy
+      </Button>
+      <Button
+        kind={run ? 'tertiary' : 'primary'}
+        size="sm"
+        renderIcon={run ? Renew : Play}
+        onClick={onRun}
+        disabled={!config.model_enabled}
+      >
+        {run ? 'Run again' : 'Run triage'}
+      </Button>
+    </>
+  )
+}
+
+// Which checks run, and the policy the next action is held to, for the next run.
+function RunSettings({ plan, config, checks, setChecks, policy, setPolicy }) {
   const switchable = plan.filter((s) => config.triage.switchable.includes(s))
   return (
-    <section className="soc-start" aria-labelledby="soc-start-title">
-      <h2 className="ask-start__label" id="soc-start-title">
-        Triage it
-      </h2>
-      <p className="ask-start__hint">
-        {plural(plan.length, 'call', 'calls')} to one model, each with a different adapter switched on, or none for the
-        case note. Watch each task light up in the playbook above.
+    <div className="soc-pb-settings" id="soc-pb-settings">
+      <p className="soc-pb-settings__note">
+        For the next run. Switch a check off to see what it catches: with Prompt injection off, text planted in the
+        alert reaches Decision unflagged.
       </p>
-      <div className="soc-start__actions">
-        <Button kind="primary" size="md" renderIcon={Play} onClick={onRun} disabled={!config.model_enabled}>
-          Run triage
-        </Button>
+      <div className="soc-toggles">
+        {switchable.map((name) => (
+          <Toggle
+            key={name}
+            id={`check-${name}`}
+            size="sm"
+            labelText={CHECK_NAMES[name] ?? name}
+            hideLabel={false}
+            labelA="Off"
+            labelB="On"
+            toggled={checks[name] !== false}
+            onToggle={(on) => setChecks((c) => ({ ...c, [name]: on }))}
+          />
+        ))}
       </div>
-      <Accordion className="soc-start__more" size="md">
-        <AccordionItem title="Checks and policy">
-          <p className="soc-start__note">
-            Switch a check off to see what it catches. With Prompt injection off, text planted in the alert reaches
-            Decision unflagged.
-          </p>
-          <div className="soc-toggles">
-            {switchable.map((name) => (
-              <Toggle
-                key={name}
-                id={`check-${name}`}
-                size="sm"
-                labelText={CHECK_NAMES[name] ?? name}
-                hideLabel={false}
-                labelA="Off"
-                labelB="On"
-                toggled={checks[name] !== false}
-                onToggle={(on) => setChecks((c) => ({ ...c, [name]: on }))}
-              />
-            ))}
-          </div>
-          {plan.includes('policy') && (
-            <TextArea
-              id="soc-policy"
-              labelText="The SOC policy Policy Guardrails holds the next action to"
-              rows={6}
-              value={policy}
-              onChange={(e) => setPolicy(e.target.value)}
-            />
-          )}
-        </AccordionItem>
-      </Accordion>
-    </section>
+      {plan.includes('policy') && (
+        <TextArea
+          id="soc-policy"
+          labelText="SOC policy that Policy Guardrails holds the next action to"
+          rows={5}
+          value={policy}
+          onChange={(e) => setPolicy(e.target.value)}
+        />
+      )}
+    </div>
   )
 }
 
@@ -493,7 +474,7 @@ function DeepPanel({ commands, onClose }) {
 }
 
 export default function AlertPage({ id }) {
-  const { config, catalog, runs, startTriage, stopTriage } = useStore()
+  const { config, runs, startTriage, stopTriage } = useStore()
   const replay = runs[replayKey(id)]
   const { navigate } = useRouter()
   const [alert, setAlert] = useState(null)
@@ -501,6 +482,7 @@ export default function AlertPage({ id }) {
   const [checks, setChecks] = useState({})
   const [policy, setPolicy] = useState('')
   const [panel, setPanel] = useState(null)
+  const [settings, setSettings] = useState(false)
   const [draft, setDraft] = useState('')
   const composeRef = useRef(null)
   const run = runs[id]
@@ -508,6 +490,7 @@ export default function AlertPage({ id }) {
   useEffect(() => {
     setAlert(null)
     setPanel(null)
+    setSettings(false)
     setError('')
     getAlert(id).then(setAlert, (e) => setError(e.message))
   }, [id])
@@ -522,7 +505,6 @@ export default function AlertPage({ id }) {
 
   const plan = useMemo(() => (alert && config ? config.triage.pipelines[alert.kind] : []), [alert, config])
   const steps = useMemo(() => stepsOf(run, plan, config?.triage.steps), [run, plan, config])
-  const served = useMemo(() => catalog?.items?.filter((a) => a.served).map((a) => a.name), [catalog])
   const closePanel = useCallback(() => setPanel(null), [])
 
   if (error) {
@@ -548,11 +530,13 @@ export default function AlertPage({ id }) {
   }
 
   const running = run?.status === 'running'
-  const begin = () =>
+  const begin = () => {
+    setSettings(false)
     startTriage(alert, {
       checks: Object.keys(checks).length ? checks : undefined,
       policy: policy || undefined,
     })
+  }
   const replayIt = () =>
     startTriage(alert, {
       key: replayKey(alert.id),
@@ -562,9 +546,10 @@ export default function AlertPage({ id }) {
   const injectionRan = steps.some((s) => s.id === 'injection' && s.state?.status === 'completed')
   const canReplay =
     run?.result && injectionRan && (run.result.injection?.injected || scenarioOf(alert.id)?.replay || replay)
-  const summary = summarizeRun(run, steps, alert.kind)
   const sentences = steps.find((s) => s.id === 'sentences' && s.state?.status === 'completed')?.state.output?.sentences
-  const note = steps.find((s) => s.id === 'note_facts')?.state?.output?.correction ?? run?.result?.note
+  const decided = steps.some((s) => ['verdict', 'action', 'note'].includes(s.id) && s.state?.status === 'completed')
+  const showResult = run && (decided || run.waiting || run.error || (run.status === 'stopped' && !run.result))
+  const openRun = (step = null) => setPanel({ run: true, step })
   const ask = (text = draft) => {
     const q = text.trim()
     if (!q) return
@@ -579,121 +564,83 @@ export default function AlertPage({ id }) {
             <h1 className="ask-case__title" title={alert.title}>
               {alert.title}
             </h1>
-            <div className="ask-case__row">
-              <div className="ask-case__meta">
-                <SeverityTag severity={alert.severity} />
-                <span>{alert.id}</span>
-                <span>{KIND_LABEL[alert.kind]}</span>
-                <span>Seen {clock(alert.time)}</span>
-                {!running && <OutcomeTags run={run} kind={alert.kind} />}
-              </div>
-              <div className="ask-case__actions">
-                {note && !running && <CopyButton text={note} label="Copy case note" />}
-                {run && !running && (
-                  <IconButton kind="ghost" size="sm" label="Run triage again" align="bottom-end" onClick={begin}>
-                    <Renew />
-                  </IconButton>
-                )}
-              </div>
+            <div className="ask-case__meta">
+              <SeverityTag severity={alert.severity} />
+              <span>{alert.id}</span>
+              <span>{KIND_LABEL[alert.kind]}</span>
+              <span>Seen {clock(alert.time)}</span>
             </div>
           </div>
         </div>
 
-        <div className="ask__col">
-          <div className="try-log ask-log">
-            <article className="ask-turn" aria-label={`Alert ${alert.id}`}>
-              <ScenarioNote id={alert.id} />
-              <AlertEvidence alert={alert} sentences={sentences} />
-            </article>
-          </div>
-        </div>
+        <div className="ask__col soc-alert__body">
+          <ScenarioNote id={alert.id} />
 
-        <div className="ask__wide soc-pb-band">
           <TriagePlaybook
             alert={alert}
             run={run}
             steps={steps}
-            onPick={(step) => setPanel({ run: true, step })}
-            onDetails={() => setPanel({ run: true, step: null })}
-          />
-        </div>
-
-        <div className="ask__col">
-          <div className="try-log ask-log">
-            <div className="ask-turn soc-alert__reply">
-
-              {!run ? (
-                <Start
+            onPick={openRun}
+            controls={
+              <RunControls
+                run={run}
+                config={config}
+                settings={settings}
+                onSettings={() => setSettings((s) => !s)}
+                onRun={begin}
+                onStop={() => stopTriage(alert.id)}
+                onDetails={() => openRun()}
+              />
+            }
+            settings={
+              settings &&
+              !running && (
+                <RunSettings
                   plan={plan}
                   config={config}
                   checks={checks}
                   setChecks={setChecks}
                   policy={policy}
                   setPolicy={setPolicy}
-                  onRun={begin}
                 />
-              ) : (
-                <div className="ask-msg ask-msg--ai">
-                  <img className="ask-msg__avatar" src="/granite-cubes.svg" alt="" width="24" height="24" />
-                  <div className="ask-msg__body">
-                    <div className="ask-msg__head">
-                      <span className="ask-msg__label">
-                        Granite Switch
-                        {run.started && (
-                          <span className="ask-msg__time">
-                            {new Date(run.started).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                          </span>
-                        )}
-                      </span>
-                      {run.result &&
-                        explainRun(run, steps, {
-                          modelRepo: config.model_repo,
-                          onShow: () => setPanel({ run: true, step: null }),
-                        })}
-                    </div>
-                    <div className="ask-turn__status" aria-live="polite">
-                      <Status summary={summary} open={panel?.run} onOpen={() => setPanel({ run: true, step: null })} />
-                    </div>
-                    <div className="ask-turn__reply ask-reply">
-                      {run.waiting && <Starting wait={{ ...run.waiting, until: run.waiting.since + 10 * 60_000 }} />}
-                      <Callouts steps={steps} />
-                      <Decision steps={steps} kind={alert.kind} onOdds={() => setPanel({ run: true, step: 'verdict' })} />
-                      <Findings steps={steps} kind={alert.kind} />
-                      <CaseNote steps={steps} result={run.result} />
-                      {canReplay && !running && (
-                        <Replay
-                          alert={alert}
-                          run={run}
-                          replay={replay}
-                          plan={plan}
-                          meta={config.triage.steps}
-                          onReplay={replayIt}
-                          onStop={() => stopTriage(replayKey(alert.id))}
-                        />
-                      )}
-                      {run.error && <p className="try-call__error">{run.error}</p>}
-                      {run.status === 'stopped' && !run.result && <p className="ask-answer">Stopped before it finished.</p>}
-                      {running && (
-                        <div>
-                          <Button kind="secondary" size="sm" onClick={() => stopTriage(alert.id)}>
-                            Stop
-                          </Button>
-                        </div>
-                      )}
-                      {!running && (
-                        <p className="soc-work">
-                          <Link className="ask-link" to={`/investigate?about=${encodeURIComponent(alert.id)}`}>
-                            Ask the playbooks how to investigate it
-                            <ChevronRight size={16} aria-hidden="true" />
-                          </Link>
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
+              )
+            }
+          />
+
+          {showResult && (
+            <section className="soc-result" aria-labelledby="soc-result-title">
+              <header className="soc-result__head">
+                <h2 className="soc-result__title" id="soc-result-title">
+                  Result
+                </h2>
+                {run.result && explainRun(run, steps, { modelRepo: config.model_repo, onShow: () => openRun() })}
+              </header>
+              {run.waiting && <Starting wait={{ ...run.waiting, until: run.waiting.since + 10 * 60_000 }} />}
+              <Callouts steps={steps} />
+              <Decision steps={steps} kind={alert.kind} onOdds={() => openRun('verdict')} />
+              <CaseNote steps={steps} result={run.result} />
+              {run.error && <p className="try-call__error">{run.error}</p>}
+              {run.status === 'stopped' && !run.result && <p className="ask-answer">Stopped before it finished.</p>}
+              {canReplay && !running && (
+                <Replay
+                  alert={alert}
+                  run={run}
+                  replay={replay}
+                  plan={plan}
+                  meta={config.triage.steps}
+                  onReplay={replayIt}
+                  onStop={() => stopTriage(replayKey(alert.id))}
+                />
               )}
-            </div>
-          </div>
+            </section>
+          )}
+
+          <section className="soc-alert__evidence" aria-labelledby="soc-alert-title">
+            <h2 className="soc-result__title" id="soc-alert-title">
+              Alert
+            </h2>
+            <AlertEvidence alert={alert} sentences={sentences} />
+          </section>
         </div>
 
         <div className="ask__foot">
@@ -711,7 +658,7 @@ export default function AlertPage({ id }) {
               <ChatComposer
                 id="alert-ask"
                 label="Ask the playbooks about this alert"
-                placeholder="Ask the playbooks about this alert. Enter opens it in Investigate."
+                placeholder="Ask the playbooks how to investigate this alert. Enter opens it in Investigate."
                 value={draft}
                 onChange={setDraft}
                 onSend={ask}
@@ -724,16 +671,6 @@ export default function AlertPage({ id }) {
         </div>
       </div>
 
-      <TriageTrace
-        run={run}
-        steps={steps}
-        alert={alert}
-        modelRepo={config.model_repo}
-        served={served}
-        onPick={(step) => setPanel({ run: true, step })}
-        onOpenMap={() => setPanel({ run: true, step: null })}
-      />
-
       {panel?.run && (
         <TriagePanel
           run={run}
@@ -741,7 +678,7 @@ export default function AlertPage({ id }) {
           alert={alert}
           modelRepo={config.model_repo}
           picked={panel.step}
-          onPick={(step) => setPanel({ run: true, step })}
+          onPick={(step) => openRun(step)}
           onDeep={() => setPanel({ deep: true })}
           onClose={closePanel}
         />

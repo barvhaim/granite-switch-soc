@@ -1,8 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-  Background,
-  BackgroundVariant,
-  Controls,
   Handle,
   MarkerType,
   Position,
@@ -11,53 +8,16 @@ import {
   useReactFlow,
 } from '@xyflow/react'
 import '@xyflow/react/dist/base.css'
-import { Button, Tag } from '@carbon/react'
-import {
-  Analytics,
-  Book,
-  Bot,
-  Catalog,
-  Chat,
-  Debug,
-  DecisionTree,
-  DocumentTasks,
-  Email,
-  Flow,
-  Laptop,
-  ListChecked,
-  Pen,
-  Policy,
-  Rule,
-  Security,
-  Terminal,
-  TextLink,
-} from '@carbon/icons-react'
-import { KIND_LABEL, adapterName, clock, ms, plural, sentenceCase, span } from '../lib/format'
+import { Tag } from '@carbon/react'
+import { adapterName, clock, ms, plural, sentenceCase, span } from '../lib/format'
 import { calledAdapters, stepView, usageOf } from '../lib/triage'
 import { DIM, TASKS, lanesOf } from '../lib/lanes'
 import { ICONS, useTicking } from './Trace'
 
-// The triage as a SOAR product draws a playbook run, live: a lane per stage, each task a node
-// with the adapter it switches on, what it decided and how long it took, and the link into the
-// running one moving. A task that ran opens in the run panel with what it was sent.
-
-const STEP_ICONS = {
-  injection: Security,
-  technique: Terminal,
-  phishing: Rule,
-  social: Chat,
-  cvss: Analytics,
-  cwe: Debug,
-  techniques: Catalog,
-  sentences: TextLink,
-  verdict: DecisionTree,
-  action: Flow,
-  policy: Policy,
-  note: Pen,
-  note_check: ListChecked,
-  note_facts: DocumentTasks,
-}
-const KIND_ICONS = { endpoint: Laptop, email: Email, chat: Chat, vuln: Debug, intel: Book, agent: Bot }
+// The triage as a SOAR product draws a playbook run, live: a lane per stage, each task a card
+// saying what it checks, what it found, and which adapter answered in how long, with the link
+// into the running one moving. The run's controls sit in its header. A task that ran opens in
+// the run panel with what it was sent.
 
 // The run's state, as the playbook's header says it.
 const RUN_TAG = {
@@ -69,41 +29,31 @@ const RUN_TAG = {
 }
 
 function TaskNode({ id, data }) {
-  const { icon: Icon, title, task, result, tone, status, time, call, onPick, severity } = data
+  const { task, result, tone, status, by, time, call, onPick, severity } = data
   const Status = ICONS[status] ?? ICONS.waiting
-  const className = [
-    'soc-pb-node',
-    `soc-pb-node--${call}`,
-    `soc-pb-node--${status}`,
-    onPick && 'soc-pb-node--pick',
-  ]
+  const className = ['soc-pb-node', `soc-pb-node--${call}`, `soc-pb-node--${status}`, onPick && 'soc-pb-node--pick']
     .filter(Boolean)
     .join(' ')
   const body = (
     <>
-      <span className="soc-pb-node__head">
-        <span className="soc-pb-node__icon" aria-hidden="true">
-          <Icon size={16} />
-        </span>
-        <span className="soc-pb-node__title">{title}</span>
-      </span>
       <span className="soc-pb-node__task">{task}</span>
+      {severity ? (
+        <span className={`soc-pb-node__severity soc-pb-node__severity--${severity}`}>
+          {severity[0].toUpperCase() + severity.slice(1)}
+        </span>
+      ) : (
+        <span className={`soc-pb-node__result${tone ? ` ask-tone--${tone}` : ''}`}>
+          <Status size={16} className="soc-pb-node__status" aria-hidden="true" />
+          <span className="soc-pb-node__words">{result}</span>
+        </span>
+      )}
       <span className="soc-pb-node__foot">
-        {severity ? (
-          <span className={`soc-pb-node__severity soc-pb-node__severity--${severity}`}>
-            {severity[0].toUpperCase() + severity.slice(1)}
-          </span>
-        ) : (
-          <span className={`soc-pb-node__result${tone ? ` ask-tone--${tone}` : ''}`}>
-            <Status size={16} className="soc-pb-node__status" aria-hidden="true" />
-            <span className="soc-pb-node__words">{result}</span>
-          </span>
-        )}
+        <span className="soc-pb-node__by">{by}</span>
         {time && <span className="soc-pb-node__time">{time}</span>}
       </span>
     </>
   )
-  const label = [title, task, result].filter(Boolean).join(', ')
+  const label = [task, result, by].filter(Boolean).join(', ')
   return (
     <>
       <Handle type="target" position={Position.Left} id="l" className="soc-pb-handle" />
@@ -127,8 +77,7 @@ function LaneNode({ data }) {
   return (
     <div className="soc-pb-lane">
       <div className="soc-pb-lane__label" style={{ width: DIM.label }}>
-        <span className="soc-pb-lane__title">{data.title}</span>
-        <span className="soc-pb-lane__lede">{data.lede}</span>
+        {data.title}
       </div>
     </div>
   )
@@ -163,34 +112,42 @@ function useWidth() {
 }
 
 const NOTHING = () => {}
-const CONTROLS = 56
 const MIN_ZOOM = 0.8
 
-export default function TriagePlaybook({ alert, run, steps, onPick, onDetails }) {
+// The run in one line beside its state: where it is while it runs, what it took once done.
+function runLine(run, steps, usage, elapsed) {
+  const tasks = steps.length
+  if (!run) return `${plural(tasks, 'task', 'tasks')} on one Granite Switch model, each with its own adapter or none`
+  const done = steps.filter((s) => s.state?.status === 'completed').length
+  const took = elapsed < 60_000 ? ms(elapsed) : span(elapsed)
+  if (run.status === 'running') {
+    if (run.waiting) return 'Waiting for the model to start'
+    const now = steps.findIndex((s) => s.state?.status === 'running')
+    return `Task ${Math.max(now, done) + 1} of ${tasks}, ${took}`
+  }
+  const calls = usage.adapter ? `, ${plural(usage.adapter, 'adapter call', 'adapter calls')}` : ''
+  if (run.status === 'done') return `${plural(done, 'task', 'tasks')} in ${took}${calls}. Select one to see what it was sent.`
+  return `${done} of ${tasks} tasks ran`
+}
+
+export default function TriagePlaybook({ alert, run, steps, onPick, controls, settings }) {
   const plan = steps.map((s) => s.id)
   const [ref, width] = useWidth()
-  // The zoom buttons keep a strip down the right to themselves.
-  const room = Math.max(0, width - CONTROLS)
-  const lay = useMemo(() => lanesOf(plan, room), [plan.join(), room]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Smaller than the page's text down to MIN_ZOOM; narrower than that, the map keeps its size
-  // and scrolls sideways in its frame, as a page does, rather than shrinking past reading.
-  const zoom = width ? Math.max(MIN_ZOOM, Math.min(1, room / lay.width)) : 1
-  const inner = Math.max(width, Math.ceil(lay.width * zoom) + CONTROLS)
+  const lay = useMemo(() => lanesOf(plan, width), [plan.join(), width]) // eslint-disable-line react-hooks/exhaustive-deps
+  // At the page's text size while it fits, smaller down to MIN_ZOOM; narrower than that, the
+  // map keeps its size and scrolls sideways in its frame, as a page does.
+  const zoom = width ? Math.max(MIN_ZOOM, Math.min(1, width / lay.width)) : 1
+  const inner = Math.max(width, Math.ceil(lay.width * zoom))
   // The lanes run the canvas's whole width, however the map is zoomed.
   const bandWidth = Math.max(lay.width, inner / zoom)
-  // A mouse drags the map; a finger scrolls the page, and the frame, as it would anywhere.
-  const fine = useMemo(() => window.matchMedia?.('(pointer: fine)').matches ?? true, [])
   const running = run?.status === 'running'
   useTicking(running)
 
   const byId = Object.fromEntries(steps.map((s) => [s.id, s]))
   const views = Object.fromEntries(steps.map((s) => [s.id, stepView(s, run, alert.kind)]))
-  const done = steps.filter((s) => s.state?.status === 'completed').length
-  const now = steps.findIndex((s) => s.state?.status === 'running')
   const state = !run ? 'none' : running ? 'running' : run.status === 'done' ? 'done' : run.status === 'stopped' ? 'stopped' : 'error'
   const [tagType, tagText] = RUN_TAG[state]
   const elapsed = run?.started ? (run.finished ?? (running ? Date.now() : run.started)) - run.started : 0
-  const usage = usageOf(run)
 
   const nodes = [
     ...lay.lanes.map((lane, i) => ({
@@ -210,10 +167,9 @@ export default function TriagePlaybook({ alert, run, steps, onPick, onDetails })
           ...base,
           data: {
             call: 'alert',
-            icon: KIND_ICONS[alert.kind] ?? Laptop,
-            title: alert.id,
-            task: `${KIND_LABEL[alert.kind]} from ${alert.source}`,
+            task: `Alert ${alert.id}`,
             severity: alert.severity,
+            by: alert.source,
             time: clock(alert.time),
           },
         }
@@ -225,30 +181,26 @@ export default function TriagePlaybook({ alert, run, steps, onPick, onDetails })
       // is Detection's.
       const planned = n.id === 'note_facts' ? step.adapters.slice(0, 1) : step.adapters
       const names = (called.length ? called : planned).map(adapterName)
-      const ran = Boolean(step.state)
       const result =
         view.status === 'running'
           ? 'Running…'
           : view.status === 'waiting'
             ? run
               ? 'Waiting'
-              : names.length
-                ? 'Adapter call'
-                : 'Base model call'
+              : 'Not run'
             : (view.note ?? view.flag ?? '')
       const tone = ['pass', 'stop', 'warn'].includes(view.status) ? view.status : view.status === 'failed' ? 'stop' : null
       return {
         ...base,
         data: {
           call: names.length ? 'adapter' : 'base',
-          icon: STEP_ICONS[n.id] ?? Flow,
-          title: names.join(' + ') || 'Base model',
           task: TASKS[n.id] ?? step.title,
           result,
           tone,
           status: view.status,
+          by: names.join(' + ') || 'Base model, no adapter',
           time: view.time != null ? ms(view.time) : null,
-          onPick: run && ran ? onPick : undefined,
+          onPick: run && step.state ? onPick : undefined,
         },
       }
     }),
@@ -271,7 +223,6 @@ export default function TriagePlaybook({ alert, run, steps, onPick, onDetails })
       markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: EDGE_COLOR[tone] },
     }
   })
-  const tasks = steps.length
 
   return (
     <section className="soc-pb" aria-labelledby="soc-pb-title">
@@ -280,40 +231,22 @@ export default function TriagePlaybook({ alert, run, steps, onPick, onDetails })
           <h2 className="soc-pb__title" id="soc-pb-title">
             Triage playbook
           </h2>
-          <p className="soc-pb__sub">
-            {KIND_LABEL[alert.kind]} alert, {plural(tasks, 'task', 'tasks')} on one Granite Switch model
-          </p>
-        </div>
-        <dl className="soc-pb__facts">
-          <div>
-            <dt>Status</dt>
-            <dd>
-              <Tag type={tagType} size="sm">
+          {/* The time ticks while it runs, so only the run's state is announced. */}
+          <span className="cds--visually-hidden" aria-live="polite">
+            {run ? `Triage ${tagText.toLowerCase()}` : ''}
+          </span>
+          <div className="soc-pb__sub">
+            {run && (
+              <Tag type={tagType} size="sm" className="soc-pb__state">
                 {tagText}
               </Tag>
-            </dd>
+            )}
+            <span>{runLine(run, steps, usageOf(run), elapsed)}</span>
           </div>
-          <div>
-            <dt>Progress</dt>
-            <dd>
-              {running && now >= 0 ? `Task ${now + 1} of ${tasks}` : `${done} of ${tasks} ran`}
-            </dd>
-          </div>
-          <div>
-            <dt>Adapter calls</dt>
-            <dd>{usage.adapter || '–'}</dd>
-          </div>
-          <div>
-            <dt>Elapsed</dt>
-            <dd className="soc-pb__mono">{elapsed ? (elapsed < 60_000 ? ms(elapsed) : span(elapsed)) : '–'}</dd>
-          </div>
-        </dl>
-        {run && (
-          <Button kind="ghost" size="sm" onClick={onDetails}>
-            Run details
-          </Button>
-        )}
+        </div>
+        <div className="soc-pb__controls">{controls}</div>
       </header>
+      {settings}
       <div
         ref={ref}
         className="soc-pb__canvas"
@@ -322,43 +255,35 @@ export default function TriagePlaybook({ alert, run, steps, onPick, onDetails })
         aria-label={`Triage playbook: ${lay.lanes.map((l) => l.title).join(', then ')}. ${run ? 'A task that ran opens in the run panel.' : ''}`}
       >
         <div className="soc-pb__surface" style={{ width: inner || '100%' }}>
-        {width > 0 && (
-          <ReactFlowProvider>
-            <ReactFlow
-              nodes={nodes}
-              edges={edges}
-              nodeTypes={NODE_TYPES}
-              onNodeClick={NOTHING}
-              defaultViewport={{ x: 0, y: 0, zoom }}
-              minZoom={0.5}
-              maxZoom={1.5}
-              nodesDraggable={false}
-              nodesConnectable={false}
-              nodesFocusable={false}
-              edgesFocusable={false}
-              elementsSelectable={false}
-              panOnDrag={fine}
-              panOnScroll={false}
-              zoomOnScroll={false}
-              zoomOnPinch
-              zoomOnDoubleClick={false}
-              preventScrolling={false}
-              attributionPosition="bottom-left"
-            >
-              <Fit zoom={zoom} />
-              <Background variant={BackgroundVariant.Dots} gap={16} size={1} />
-              <Controls showInteractive={false} position="bottom-right" fitViewOptions={{ maxZoom: 1, padding: 0.04 }} />
-            </ReactFlow>
-          </ReactFlowProvider>
-        )}
+          {width > 0 && (
+            <ReactFlowProvider>
+              <ReactFlow
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={NODE_TYPES}
+                onNodeClick={NOTHING}
+                defaultViewport={{ x: 0, y: 0, zoom }}
+                minZoom={0.5}
+                maxZoom={1.5}
+                nodesDraggable={false}
+                nodesConnectable={false}
+                nodesFocusable={false}
+                edgesFocusable={false}
+                elementsSelectable={false}
+                panOnDrag={false}
+                panOnScroll={false}
+                zoomOnScroll={false}
+                zoomOnPinch={false}
+                zoomOnDoubleClick={false}
+                preventScrolling={false}
+                attributionPosition="bottom-right"
+              >
+                <Fit zoom={zoom} />
+              </ReactFlow>
+            </ReactFlowProvider>
+          )}
         </div>
       </div>
-      <footer className="soc-pb__legend">
-        <span className="soc-pb__key soc-pb__key--adapter">Adapter call</span>
-        <span className="soc-pb__key soc-pb__key--base">Base model, no adapter</span>
-        <span className="soc-pb__key soc-pb__key--off">Switched off or not reached</span>
-        <span className="soc-pb__hint">{run ? 'Select a task to see what it was sent and answered.' : 'Run the triage to light it up.'}</span>
-      </footer>
     </section>
   )
 }

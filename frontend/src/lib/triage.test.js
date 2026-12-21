@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calledAdapters, outcomeOf, positionsOf, stanceOf, stepsOf, summarizeRun } from './triage'
+import { calledAdapters, outcomeOf, stepsOf, summarizeRun } from './triage'
 import { adapterName, ago, attackUrl, verdictLabel } from './format'
 
 const meta = {
@@ -28,10 +28,9 @@ describe('stepsOf', () => {
       ['note_facts', null],
     ])
     expect(steps[0].title).toBe('Check the alert data for prompt injection')
-    expect(stanceOf(run, steps)).toEqual({ at: 'decision', busy: true })
   })
 
-  it('lights only the adapters a step called', () => {
+  it('names only the adapters a step called', () => {
     const run = {
       status: 'done',
       events: [
@@ -41,14 +40,6 @@ describe('stepsOf', () => {
     }
     const steps = stepsOf(run, plan, meta)
     expect(calledAdapters(steps[3])).toEqual(['factuality-detection'])
-    const positions = positionsOf(run, steps)
-    expect(positions.map((p) => [p.id, p.status])).toEqual([
-      ['base', 'used'],
-      ['tool_output_injection', 'idle'],
-      ['decision', 'idle'],
-      ['factuality-detection', 'used'],
-      ['factuality-correction', 'idle'],
-    ])
   })
 
   it('says what a run decided', () => {

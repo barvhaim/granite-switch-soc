@@ -29,11 +29,27 @@ $tone-pass: $support-success;
   }
 }
 
-.queue__entity code {
+code.queue__entity {
   @include type.type-style('code-01');
 
   color: $text-secondary;
   background: none;
+}
+
+// One table, the page's width.
+.queue__main {
+  min-width: 0;
+}
+
+.queue__title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-02 $spacing-03;
+  align-items: center;
+
+  .cds--tag {
+    margin: 0;
+  }
 }
 
 .queue__quiet {
@@ -52,21 +68,22 @@ $tone-pass: $support-success;
 }
 
 // Wide enough for the verdict, both flags and the next action on two lines.
+// Wide enough for the verdict and both flags on one line, the next action on one more.
 .queue .cds--data-table .queue__triage {
   @include breakpoint(md) {
-    width: 19rem;
-    min-width: 13rem;
+    width: 20rem;
+    min-width: 20rem;
+    max-width: 20rem;
   }
 }
 
 .queue__triage {
-
   .cds--inline-loading {
     min-height: 1.5rem;
   }
 }
 
-// What a triage decided, as tags: in a queue row and in the alert's case bar.
+// What a triage decided, as tags, in a queue row.
 .soc-outcome {
   display: inline-flex;
   flex-wrap: wrap;
@@ -88,13 +105,17 @@ $tone-pass: $support-success;
   display: grid;
   gap: $spacing-02;
   justify-items: start;
+  min-width: 0;
 }
 
 .queue__action {
   @include type.type-style('label-01');
 
+  max-width: 100%;
+  overflow: hidden;
   color: $text-secondary;
-  white-space: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 
   @include breakpoint-down(md) {
     display: none;
@@ -134,108 +155,6 @@ $tone-pass: $support-success;
   @include type.type-style('heading-03');
 
   margin: 0 0 $spacing-05;
-}
-
-// ── The demo's alerts, in three kinds ──
-.soc-scenarios {
-  margin-bottom: $spacing-09;
-}
-
-.soc-scenarios__groups {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: $spacing-07 $spacing-06;
-
-  @include breakpoint(md) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.soc-scenarios__group {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.soc-scenarios__title {
-  @include type.type-style('heading-compact-02');
-
-  margin: 0 0 $spacing-02;
-}
-
-.soc-scenarios__lede {
-  @include type.type-style('body-compact-01');
-
-  margin: 0 0 $spacing-05;
-  color: $text-secondary;
-}
-
-.soc-scenarios__list {
-  display: grid;
-  gap: 1px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-// A tile that opens its alert; the pair's link sits over the tile's own.
-.soc-scenario {
-  position: relative;
-  display: grid;
-  gap: $spacing-02;
-  padding: $spacing-04 $spacing-05;
-  background: $layer-01;
-  border-inline-start: 3px solid $border-strong-01;
-
-  &:hover {
-    background: $layer-hover-01;
-    border-inline-start-color: $interactive;
-  }
-
-  &:has(.soc-scenario__link:focus-visible) {
-    outline: 2px solid $focus;
-    outline-offset: -2px;
-  }
-}
-
-.soc-scenario__link {
-  @include type.type-style('heading-compact-01');
-
-  color: $text-primary;
-  text-decoration: none;
-
-  &::after {
-    position: absolute;
-    inset: 0;
-    content: '';
-  }
-
-  &:focus-visible {
-    outline: none;
-  }
-}
-
-.soc-scenario__meta {
-  @include type.type-style('label-01');
-
-  color: $text-secondary;
-}
-
-.soc-scenario__pair {
-  position: relative;
-  z-index: 1;
-  color: $link-primary;
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
-
-.soc-scenario__by {
-  @include type.type-style('label-01');
-
-  color: $text-helper;
 }
 
 // ── What the adapters named, on the ATT&CK matrix ──
@@ -551,41 +470,6 @@ $tone-pass: $support-success;
   }
 }
 
-// ── Before the first run ──
-.soc-start {
-  display: grid;
-  gap: $spacing-03;
-
-  .ask-start__label {
-    margin-top: $spacing-03;
-  }
-}
-
-.soc-start__actions {
-  margin-block: $spacing-03;
-}
-
-.soc-start__more {
-  .cds--accordion__content {
-    display: grid;
-    gap: $spacing-05;
-    padding-inline-end: $spacing-05;
-  }
-}
-
-.soc-start__note {
-  @include type.type-style('body-compact-01');
-
-  margin: 0;
-  color: $text-secondary;
-}
-
-.soc-toggles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-  gap: $spacing-05;
-}
-
 // ── The triage's reply ──
 .soc-section__title {
   @include type.type-style('heading-compact-01');
@@ -760,53 +644,6 @@ $tone-pass: $support-success;
   background: $layer-01;
 }
 
-// The checks' findings, a row each: what the check is, then what it found.
-.soc-findings__list {
-  display: grid;
-  margin: 0;
-  border-top: 1px solid $border-subtle-01;
-}
-
-.soc-findings__row {
-  display: grid;
-  grid-template-columns: 9rem minmax(0, 1fr);
-  gap: $spacing-04;
-  padding-block: $spacing-04;
-  border-bottom: 1px solid $border-subtle-01;
-
-  dt {
-    @include type.type-style('label-01');
-
-    padding-top: 0.125rem;
-    color: $text-secondary;
-  }
-
-  dd {
-    @include type.type-style('body-compact-01');
-
-    display: flex;
-    flex-wrap: wrap;
-    gap: $spacing-02 $spacing-04;
-    align-items: baseline;
-    margin: 0;
-    min-width: 0;
-  }
-
-  &.ask-tone--stop dd {
-    color: $tone-stop;
-    font-weight: 600;
-  }
-
-  @include breakpoint-down(md) {
-    grid-template-columns: minmax(0, 1fr);
-    gap: $spacing-02;
-  }
-}
-
-.soc-findings__note {
-  color: $text-secondary;
-}
-
 .soc-note {
   display: grid;
   gap: $spacing-04;
@@ -822,10 +659,6 @@ $tone-pass: $support-success;
 
 .soc-note__first {
   color: $text-secondary;
-}
-
-.soc-work {
-  margin: 0;
 }
 
 // The conversation's link-weight button, as a link to another view.
@@ -1186,9 +1019,122 @@ a.ask-link {
   background: $layer-01;
 }
 
+// ── The alert page: one column ──
+// The playbook, what it decided, then the alert to check it against, all on one edge; prose
+// keeps a readable measure inside it.
+.soc-alert .ask__col {
+  max-width: 64rem;
+}
+
+.soc-alert__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $spacing-07;
+  padding-block: $spacing-05 $spacing-03;
+
+  .soc-scenario-note {
+    margin: 0;
+  }
+}
+
+.soc-alert__evidence {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $spacing-04;
+  min-width: 0;
+
+  .soc-evidence__prose,
+  .soc-report p,
+  .ask-answer {
+    max-width: 46rem;
+  }
+}
+
+.soc-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $spacing-06;
+
+  .cds--inline-notification {
+    max-width: none;
+    margin: 0;
+  }
+
+  .ask-answer,
+  .soc-replay__text {
+    max-width: 46rem;
+  }
+}
+
+.soc-result__head {
+  display: flex;
+  gap: $spacing-03;
+  align-items: center;
+}
+
+.soc-result__title {
+  @include type.type-style('heading-03');
+
+  margin: 0;
+}
+
+// What the checks found, under Decision's answers: what each check is, then what it found.
+.soc-evidence-list {
+  display: grid;
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0 $spacing-05;
+  background: $layer-01;
+}
+
+.soc-evidence-list__row {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: $spacing-04;
+  padding-block: $spacing-04;
+  border-top: 1px solid $border-subtle-01;
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  dt {
+    @include type.type-style('label-01');
+
+    padding-top: 0.125rem;
+    color: $text-secondary;
+  }
+
+  dd {
+    @include type.type-style('body-compact-01');
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-02 $spacing-04;
+    align-items: baseline;
+    min-width: 0;
+    margin: 0;
+  }
+
+  &.ask-tone--stop dd {
+    color: $tone-stop;
+    font-weight: 600;
+  }
+
+  @include breakpoint-down(md) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-02;
+  }
+}
+
+.soc-evidence-list__note {
+  color: $text-secondary;
+}
+
 // ── The triage playbook, as a SOAR product draws a run ──
-// A call's colour is the time bar's (index.scss): blue for an adapter, orange for the base model.
-$pb-adapter: #338ced;
+// A card's edge says who answered: blue for an adapter call, orange for the base model, as the
+// run panel's time bar colours them.
+$pb-adapter: #4589ff;
 $pb-base: #e76624;
 $pb-severity: (
   critical: #da1e28,
@@ -1196,10 +1142,6 @@ $pb-severity: (
   medium: #8a3ffc,
   low: #6f6f6f,
 );
-
-.soc-pb-band {
-  margin-block: $spacing-03;
-}
 
 .soc-pb {
   background: $layer-01;
@@ -1209,10 +1151,14 @@ $pb-severity: (
 .soc-pb__head {
   display: flex;
   flex-wrap: wrap;
-  gap: $spacing-04 $spacing-07;
+  gap: $spacing-04 $spacing-05;
   align-items: center;
+  justify-content: space-between;
   padding: $spacing-04 $spacing-05;
-  border-bottom: 1px solid $border-subtle-01;
+}
+
+.soc-pb__name {
+  min-width: 0;
 }
 
 .soc-pb__title {
@@ -1222,59 +1168,73 @@ $pb-severity: (
 }
 
 .soc-pb__sub {
-  @include type.type-style('label-01');
+  @include type.type-style('body-compact-01');
 
-  margin: $spacing-01 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-02 $spacing-03;
+  align-items: center;
+  margin: $spacing-02 0 0;
+  color: $text-secondary;
+  font-variant-numeric: tabular-nums;
+
+  .cds--tag {
+    margin: 0;
+  }
+}
+
+.soc-pb__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-03;
+  align-items: center;
+}
+
+// The next run's checks and policy, opened from the header.
+.soc-pb-settings {
+  display: grid;
+  gap: $spacing-05;
+  padding: $spacing-05;
+  background: $layer-02;
+  border-top: 1px solid $border-subtle-01;
+
+  .cds--text-area {
+    max-width: 46rem;
+  }
+}
+
+.soc-pb-settings__note {
+  @include type.type-style('body-compact-01');
+
+  max-width: 46rem;
+  margin: 0;
   color: $text-secondary;
 }
 
-.soc-pb__facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $spacing-03 $spacing-07;
-  margin: 0 0 0 auto;
-
-  dt {
-    @include type.type-style('label-01');
-
-    margin-bottom: $spacing-01;
-    color: $text-secondary;
-  }
-
-  dd {
-    @include type.type-style('body-compact-01');
-
-    margin: 0;
-    font-variant-numeric: tabular-nums;
-
-    .cds--tag {
-      margin: 0;
-    }
-  }
-}
-
-.soc-pb__mono {
-  font-family: 'IBM Plex Mono', monospace;
+.soc-toggles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: $spacing-05;
 }
 
 .soc-pb__canvas {
   position: relative;
   overflow-x: auto;
   background: $background;
+  border-top: 1px solid $border-subtle-01;
 
   .react-flow {
-    --xy-background-pattern-dots-color-default: #393939;
-
     background: transparent;
   }
 
-  .react-flow__node {
+  .react-flow__node,
+  .react-flow__pane {
     cursor: default;
   }
+}
 
-  .react-flow__pane.draggable {
-    cursor: grab;
-  }
+.soc-pb__surface {
+  height: 100%;
 }
 
 // A lane: its stage named down the left, a hairline under it.
@@ -1287,41 +1247,31 @@ $pb-severity: (
 }
 
 .soc-pb-lane__label {
+  @include type.type-style('label-01');
+
   display: flex;
-  flex-direction: column;
-  gap: $spacing-01;
-  justify-content: center;
+  align-items: center;
   height: 100%;
   padding: 0 $spacing-05;
-  background: $layer-01;
+  color: $text-secondary;
   border-inline-end: 1px solid $border-subtle-01;
 }
 
-.soc-pb-lane__title {
-  @include type.type-style('heading-compact-01');
-}
-
-.soc-pb-lane__lede {
-  @include type.type-style('label-01');
-
-  color: $text-secondary;
-}
-
-// A task: the adapter it calls, what it's for, and what it decided with its time.
+// A task: what it does, what it found, and who answered in how long.
 .soc-pb-node {
   display: grid;
   grid-template-rows: auto auto 1fr;
-  gap: $spacing-01;
+  gap: $spacing-02;
   box-sizing: border-box;
   width: 100%;
   height: 100%;
   margin: 0;
-  padding: $spacing-03 $spacing-04 $spacing-03 $spacing-04;
+  padding: $spacing-03 $spacing-04;
   color: $text-primary;
   font: inherit;
   text-align: start;
-  background: $layer-02;
-  border: 1px solid $border-subtle-02;
+  background: $layer-01;
+  border: 1px solid $border-subtle-01;
   border-inline-start: 3px solid $pb-adapter;
 }
 
@@ -1335,7 +1285,7 @@ $pb-severity: (
   }
 
   .soc-pb-node__severity--#{$name} {
-    background: $colour;
+    color: $colour;
   }
 }
 
@@ -1343,7 +1293,7 @@ $pb-severity: (
   cursor: pointer;
 
   &:hover {
-    background: $layer-hover-02;
+    background: $layer-hover-01;
   }
 
   &:focus-visible {
@@ -1367,78 +1317,25 @@ $pb-severity: (
   }
 }
 
-.soc-pb-node--skipped {
-  border-style: dashed;
-  opacity: 0.55;
+.soc-pb-node--waiting {
+  border-inline-start-color: $border-strong-01;
 }
 
-.soc-pb-node--waiting {
-  opacity: 0.8;
+.soc-pb-node--skipped {
+  border-style: dashed;
+  border-inline-start-color: $border-strong-01;
+  opacity: 0.6;
 }
 
 .soc-pb-node--failed {
   border-color: $support-error;
 }
 
-.soc-pb-node__head {
-  display: flex;
-  gap: $spacing-03;
-  align-items: center;
-  min-width: 0;
-}
-
-.soc-pb-node__icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  background: $layer-accent-01;
-
-  svg {
-    fill: $icon-primary;
-  }
-}
-
-.soc-pb-node__title {
+.soc-pb-node__task {
   @include type.type-style('body-compact-01');
 
-  flex: 1;
-  min-width: 0;
   overflow: hidden;
   font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.soc-pb-node__status {
-  flex: none;
-  fill: $icon-secondary;
-}
-
-.soc-pb-node--pass .soc-pb-node__status {
-  fill: $support-success;
-}
-
-.soc-pb-node--stop .soc-pb-node__status,
-.soc-pb-node--failed .soc-pb-node__status {
-  fill: $support-error;
-}
-
-.soc-pb-node--warn .soc-pb-node__status {
-  fill: $support-warning;
-}
-
-.soc-pb-node--running .soc-pb-node__status {
-  fill: $interactive;
-}
-
-.soc-pb-node__task,
-.soc-pb-node__words {
-  @include type.type-style('label-01');
-
-  overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -1450,21 +1347,6 @@ $pb-severity: (
   gap: $spacing-02;
   align-items: center;
   min-width: 0;
-}
-
-.soc-pb-node__task {
-  color: $text-secondary;
-}
-
-.soc-pb-node__foot {
-  display: flex;
-  gap: $spacing-03;
-  align-items: flex-end;
-  justify-content: space-between;
-  min-width: 0;
-}
-
-.soc-pb-node__result {
   color: $text-secondary;
 
   &.ask-tone--stop {
@@ -1484,21 +1366,44 @@ $pb-severity: (
   color: $link-primary;
 }
 
-.soc-pb-node__time {
-  @include type.type-style('label-01');
+.soc-pb-node__words {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 
+.soc-pb-node__status {
   flex: none;
-  color: $text-secondary;
-  font-family: 'IBM Plex Mono', monospace;
-  font-variant-numeric: tabular-nums;
+  fill: currentcolor;
 }
 
 .soc-pb-node__severity {
   @include type.type-style('label-01');
 
-  padding: 0 $spacing-03;
-  color: $text-on-color;
-  border-radius: 1rem;
+  font-weight: 600;
+}
+
+.soc-pb-node__foot {
+  @include type.type-style('label-01');
+
+  display: flex;
+  gap: $spacing-03;
+  align-items: flex-end;
+  justify-content: space-between;
+  min-width: 0;
+  color: $text-helper;
+}
+
+.soc-pb-node__by {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.soc-pb-node__time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .soc-pb-handle.react-flow__handle {
@@ -1538,74 +1443,6 @@ $pb-severity: (
   }
 }
 
-.soc-pb .react-flow__controls {
-  box-shadow: none;
-  border: 1px solid $border-subtle-01;
-
-  .react-flow__controls-button {
-    width: 2rem;
-    height: 2rem;
-    padding: 0;
-    background: $layer-02;
-    border: 0;
-    border-bottom: 1px solid $border-subtle-01;
-
-    &:last-child {
-      border-bottom: 0;
-    }
-
-    &:hover {
-      background: $layer-hover-02;
-    }
-
-    svg {
-      max-width: 0.75rem;
-      max-height: 0.75rem;
-      fill: $icon-primary;
-    }
-  }
-}
-
-.soc-pb__legend {
-  @include type.type-style('label-01');
-
-  display: flex;
-  flex-wrap: wrap;
-  gap: $spacing-03 $spacing-06;
-  align-items: center;
-  padding: $spacing-03 $spacing-05;
-  color: $text-secondary;
-  border-top: 1px solid $border-subtle-01;
-}
-
-.soc-pb__key {
-  display: inline-flex;
-  gap: $spacing-03;
-  align-items: center;
-
-  &::before {
-    width: 0.75rem;
-    height: 0.75rem;
-    content: '';
-  }
-}
-
-.soc-pb__key--adapter::before {
-  background: $pb-adapter;
-}
-
-.soc-pb__key--base::before {
-  background: $pb-base;
-}
-
-.soc-pb__key--off::before {
-  border: 1px dashed $border-strong-01;
-}
-
-.soc-pb__surface {
-  height: 100%;
-}
-
 // React Flow's credit, which its authors ask an app that doesn't pay for Pro to keep, in the
 // page's quiet colours.
 .soc-pb .react-flow__attribution,
@@ -1617,8 +1454,4 @@ $pb-severity: (
     color: $text-helper;
     font-size: 0.625rem;
   }
-}
-
-.soc-pb__hint {
-  margin-inline-start: auto;
 }

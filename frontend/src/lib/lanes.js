@@ -4,37 +4,32 @@
 // itself is a call to the one model.
 
 export const LANES = [
-  { id: 'intake', title: 'Intake', lede: 'The alert, screened', steps: ['alert', 'injection'] },
-  {
-    id: 'enrich',
-    title: 'Enrich',
-    lede: 'Evidence for its kind',
-    steps: ['technique', 'phishing', 'social', 'cvss', 'cwe', 'techniques', 'sentences'],
-  },
-  { id: 'decide', title: 'Decide', lede: 'Verdict, action, policy', steps: ['verdict', 'action', 'policy'] },
-  { id: 'report', title: 'Report', lede: 'Case note and its checks', steps: ['note', 'note_check', 'note_facts'] },
+  { id: 'intake', title: 'Intake', steps: ['alert', 'injection'] },
+  { id: 'enrich', title: 'Enrich', steps: ['technique', 'phishing', 'social', 'cvss', 'cwe', 'techniques', 'sentences'] },
+  { id: 'decide', title: 'Decide', steps: ['verdict', 'action', 'policy'] },
+  { id: 'report', title: 'Report', steps: ['note', 'note_check', 'note_facts'] },
 ]
 
-// Each task in a few words, to fit a node.
+// Each task as what it does, in a few words, to fit a card.
 export const TASKS = {
-  alert: 'Alert in',
-  injection: 'Prompt injection screen',
-  technique: 'ATT&CK technique of the commands',
-  phishing: 'Phishing criterion',
-  social: 'Social engineering in the chat',
-  cvss: 'CVSS vector from the advisory',
-  cwe: 'Weakness behind the CVE',
-  techniques: 'Techniques in the report',
-  sentences: 'Report, sentence by sentence',
-  verdict: 'Verdict',
-  action: 'Next action',
-  policy: 'SOC policy check',
-  note: 'Case note',
-  note_check: 'Note meets the SOC’s rules',
-  note_facts: 'Every claim backed by the alert',
+  alert: 'The alert',
+  injection: 'Screen for prompt injection',
+  technique: 'Classify the ATT&CK technique',
+  phishing: 'Check the phishing criterion',
+  social: 'Spot social engineering',
+  cvss: 'Score CVSS from the advisory',
+  cwe: 'Name the weakness',
+  techniques: 'Find techniques in the report',
+  sentences: 'Mark the sentences that name one',
+  verdict: 'Decide the verdict',
+  action: 'Pick the next action',
+  policy: 'Check it against SOC policy',
+  note: 'Write the case note',
+  note_check: 'Check the note’s rules',
+  note_facts: 'Check the note’s facts',
 }
 
-export const DIM = { label: 136, node: 216, nodeMax: 300, nodeH: 82, gap: 44, laneH: 114, pad: 20 }
+export const DIM = { label: 96, node: 216, nodeMax: 300, nodeH: 84, gap: 40, laneH: 112, pad: 20 }
 
 // { lanes, nodes: [{ id, lane, col, x, y }], edges: [{ from, to, across }], node, width, height }
 // for a pipeline's steps; a lane with none of them is left out. Given the width it's shown at,

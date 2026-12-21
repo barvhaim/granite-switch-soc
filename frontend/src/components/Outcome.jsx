@@ -4,8 +4,7 @@ import { shortAction } from '../lib/triage'
 import { VERDICT_TAG } from './Findings'
 
 // What a triage decided, as tags: the verdict with Decision's odds, and the two flags an analyst
-// acts on first, injected instructions and an action the policy holds back. The queue's rows
-// and the alert's case bar show the same ones.
+// acts on first, injected instructions and an action the policy holds back.
 
 export const verdictTag = (kind, key) =>
   kind === 'intel' ? (key === 'benign' ? 'green' : 'purple') : (VERDICT_TAG[key] ?? 'gray')
@@ -57,7 +56,11 @@ export function Outcome({ run, kind, summary, queued }) {
   return (
     <span className="queue__done">
       <OutcomeTags run={run} kind={kind} />
-      {r.action && <span className="queue__action">{shortAction(r.action.choice.option)}</span>}
+      {r.action && (
+        <span className="queue__action" title={shortAction(r.action.choice.option)}>
+          {shortAction(r.action.choice.option)}
+        </span>
+      )}
     </span>
   )
 }

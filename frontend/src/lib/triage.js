@@ -152,54 +152,7 @@ export function stepView(step, run, kind) {
   return { status: 'failed', flag: 'Failed', note: state.message }
 }
 
-// Where the switch stands: the running step's adapter, or the base model for the note, and
-// between two steps the one just finished, so the switch doesn't blink off between them.
-export function stanceOf(run, steps) {
-  if (run?.status !== 'running' || run.waiting) return { at: null, busy: false }
-  const running = steps.find((s) => s.state?.status === 'running')
-  if (running) return { at: running.adapters[0] ?? 'base', busy: true }
-  const done = steps.findLast((s) => s.state?.status === 'completed')
-  return { at: done ? (calledAdapters(done).at(-1) ?? done.adapters[0] ?? 'base') : null, busy: false }
-}
-
-// The switch's positions for this pipeline: no adapter (the note), then each adapter in the
-// order the run first reaches it, on, used or idle.
-export function positionsOf(run, steps, served) {
-  const live = run?.status === 'running'
-  const order = []
-  for (const s of steps) for (const a of s.adapters) if (!order.includes(a)) order.push(a)
-  const shown = order.filter((a) => !served?.length || served.includes(a))
-  const status = (id) => {
-    const on = steps.some((s) => live && s.state?.status === 'running' && (id === 'base' ? !s.adapters.length : s.adapters[0] === id))
-    if (on) return 'on'
-    const used = steps.some((s) => (id === 'base' ? !s.adapters.length && s.state?.status === 'completed' : calledAdapters(s).includes(id)))
-    return used ? 'used' : 'idle'
-  }
-  const hasNote = steps.some((s) => !s.adapters.length)
-  return [
-    ...(hasNote ? [{ id: 'base', name: 'No adapter', status: status('base') }] : []),
-    ...shown.map((id) => ({ id, name: adapterName(id), status: status(id) })),
-  ]
-}
-
-// The run's time by step, for the time bar: the note is the base model's, the rest adapters'.
-export function partsOf(run, steps, now = performance.now()) {
-  const live = run?.status === 'running' && !run.waiting
-  return steps.flatMap((s) => {
-    const kind = s.adapters.length ? 'adapter' : 'answer'
-    if (s.state?.status === 'completed' && s.state.duration_ms != null) {
-      return [{ id: s.id, title: s.title, kind, ms: s.state.duration_ms }]
-    }
-    if (s.state?.status === 'running' && live && s.state.seen != null) {
-      return [{ id: s.id, title: s.title, kind, ms: now - s.state.seen, live: true }]
-    }
-    return []
-  })
-}
-
-export const TIME_KINDS = { adapter: 'Adapter calls', answer: 'Case note, base model' }
-
-// The run in a line, for the status under the alert: what's running now, or what it decided.
+// The run in a line, for a queue row and the replay: what's running now, or what it decided.
 export function summarizeRun(run, steps, kind) {
   if (!run) return null
   const took = steps.reduce((sum, s) => sum + (s.state?.status === 'completed' ? (s.state.duration_ms ?? 0) : 0), 0)
