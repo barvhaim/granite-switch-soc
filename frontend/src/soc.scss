@@ -41,6 +41,15 @@ code.queue__entity {
   min-width: 0;
 }
 
+.queue__none {
+  @include type.type-style('body-compact-01');
+
+  margin: 0;
+  padding: $spacing-06 $spacing-05;
+  color: $text-secondary;
+  background: $layer-01;
+}
+
 .queue__title {
   display: flex;
   flex-wrap: wrap;
@@ -477,70 +486,7 @@ code.queue__entity {
   margin: 0 0 $spacing-03;
 }
 
-// Decision's two answers: what this is and what to do, each a large word over its odds.
-.soc-decision {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-
-  @include breakpoint(md) {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  }
-
-  &.soc-decision--one {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  gap: 1px;
-  background: $border-subtle-01;
-  border: 1px solid $border-subtle-01;
-}
-
-.soc-decision__item {
-  padding: $spacing-05;
-  background: $layer-01;
-}
-
-.soc-decision__label {
-  @include type.type-style('label-01');
-
-  margin: 0 0 $spacing-02;
-  color: $text-secondary;
-}
-
-.soc-decision__value {
-  @include type.type-style('heading-04');
-
-  margin: 0;
-}
-
-// An action is a sentence, so it reads at a sentence's size beside the verdict's one word.
-.soc-decision__value--action {
-  @include type.type-style('heading-03');
-}
-
-.soc-decision__item.ask-tone--stop .soc-decision__value {
-  color: $tone-stop;
-}
-
-.soc-decision__item.ask-tone--warn .soc-decision__value {
-  color: $tone-warn;
-}
-
-.soc-decision__item.ask-tone--pass .soc-decision__value {
-  color: $tone-pass;
-}
-
-.soc-decision__odds {
-  @include type.type-style('helper-text-01');
-
-  display: flex;
-  gap: $spacing-02;
-  align-items: center;
-  margin: $spacing-02 0 0;
-  color: $text-secondary;
-}
-
-.soc-decision__about .cds--toggletip-content {
+.soc-verdict__about .cds--toggletip-content {
   max-width: 22rem;
 }
 
@@ -636,12 +582,6 @@ code.queue__entity {
 
   margin: 0;
   color: $text-secondary;
-}
-
-.soc-decision__more {
-  grid-column: 1 / -1;
-  padding: $spacing-03 $spacing-05;
-  background: $layer-01;
 }
 
 .soc-note {
@@ -1020,10 +960,21 @@ a.ask-link {
 }
 
 // ── The alert page: one column ──
-// The playbook, what it decided, then the alert to check it against, all on one edge; prose
-// keeps a readable measure inside it.
+// The steps, what they decided, the case note, then the alert to check it against, all on one
+// edge; prose keeps a readable measure inside it.
 .soc-alert .ask__col {
   max-width: 64rem;
+}
+
+.soc-alert__actions.ask-case__actions {
+  gap: $spacing-03;
+  align-items: center;
+  margin: 0;
+
+  // On a phone the actions start under the meta, so the ghost button's label lines up with it.
+  @include breakpoint-down(md) {
+    margin-inline-start: -$spacing-05;
+  }
 }
 
 .soc-alert__body {
@@ -1034,6 +985,17 @@ a.ask-link {
 
   .soc-scenario-note {
     margin: 0;
+  }
+}
+
+.soc-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $spacing-07;
+
+  .ask-answer,
+  .soc-replay__text {
+    max-width: 46rem;
   }
 }
 
@@ -1050,41 +1012,136 @@ a.ask-link {
   }
 }
 
-.soc-result {
+.soc-alert__heading {
+  @include type.type-style('heading-compact-02');
+
+  margin: 0;
+}
+
+// The question field ends the page rather than floating over it.
+.soc-alert__foot.ask__foot {
+  position: static;
+  margin-top: $spacing-07;
+  padding-top: 0;
+  background: none;
+}
+
+// ── What the triage decided, in one card ──
+.soc-verdict {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: $layer-01;
+  border: 1px solid $border-subtle-01;
+}
+
+.soc-verdict__ai {
+  position: absolute;
+  top: $spacing-04;
+  right: $spacing-04;
+}
+
+.soc-verdict__answers {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: $spacing-06;
+  padding: $spacing-06 $spacing-05 $spacing-05;
 
-  .cds--inline-notification {
-    max-width: none;
-    margin: 0;
+  @include breakpoint(md) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    padding-inline-end: $spacing-10;
   }
 
-  .ask-answer,
-  .soc-replay__text {
-    max-width: 46rem;
+  &.soc-verdict__answers--one {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-.soc-result__head {
-  display: flex;
-  gap: $spacing-03;
-  align-items: center;
+.soc-verdict__label {
+  @include type.type-style('label-01');
+
+  margin: 0 0 $spacing-02;
+  color: $text-secondary;
 }
 
-.soc-result__title {
-  @include type.type-style('heading-03');
+.soc-verdict__value {
+  @include type.type-style('heading-04');
 
   margin: 0;
 }
 
-// What the checks found, under Decision's answers: what each check is, then what it found.
+// An action is a sentence, so it reads at a sentence's size beside the verdict's one word.
+.soc-verdict__value--action {
+  @include type.type-style('heading-03');
+}
+
+.soc-verdict__item.ask-tone--stop .soc-verdict__value {
+  color: $tone-stop;
+}
+
+.soc-verdict__item.ask-tone--warn .soc-verdict__value {
+  color: $tone-warn;
+}
+
+.soc-verdict__item.ask-tone--pass .soc-verdict__value {
+  color: $tone-pass;
+}
+
+.soc-verdict__odds {
+  @include type.type-style('helper-text-01');
+
+  display: flex;
+  gap: $spacing-02;
+  align-items: center;
+  margin: $spacing-02 0 0;
+  color: $text-secondary;
+}
+
+// What to act on first, a line each, under the answers.
+.soc-verdict__flag {
+  @include type.type-style('body-compact-01');
+
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: $spacing-03;
+  margin: 0;
+  padding: $spacing-04 $spacing-05;
+  border-top: 1px solid $border-subtle-01;
+  box-shadow: inset 3px 0 0 $support-error;
+
+  strong {
+    font-weight: 600;
+  }
+}
+
+.soc-verdict__flag-icon {
+  margin-top: 0.125rem;
+  fill: $support-error;
+}
+
+.soc-verdict__flag--warn {
+  box-shadow: inset 3px 0 0 $support-warning;
+
+  .soc-verdict__flag-icon {
+    fill: $support-warning;
+  }
+}
+
+.soc-verdict__more {
+  justify-self: start;
+  margin: 0;
+  padding: $spacing-04 $spacing-05;
+  border-top: 1px solid $border-subtle-01;
+  width: 100%;
+  text-align: start;
+}
+
+// What the checks found, under the answers: what each check is, then what it found.
 .soc-evidence-list {
   display: grid;
-  grid-column: 1 / -1;
   margin: 0;
   padding: 0 $spacing-05;
-  background: $layer-01;
+  border-top: 1px solid $border-subtle-01;
 }
 
 .soc-evidence-list__row {
@@ -1131,97 +1188,63 @@ a.ask-link {
   color: $text-secondary;
 }
 
-// ── The triage playbook, as a SOAR product draws a run ──
-// A card's edge says who answered: blue for an adapter call, orange for the base model, as the
-// run panel's time bar colours them.
-$pb-adapter: #4589ff;
-$pb-base: #e76624;
-$pb-severity: (
-  critical: #da1e28,
-  high: #d02670,
-  medium: #8a3ffc,
-  low: #6f6f6f,
-);
-
-.soc-pb {
-  background: $layer-01;
-  border: 1px solid $border-subtle-01;
-}
-
-.soc-pb__head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $spacing-04 $spacing-05;
-  align-items: center;
-  justify-content: space-between;
-  padding: $spacing-04 $spacing-05;
-}
-
-.soc-pb__name {
-  min-width: 0;
-}
-
-.soc-pb__title {
-  @include type.type-style('heading-compact-02');
-
-  margin: 0;
-}
-
-.soc-pb__sub {
-  @include type.type-style('body-compact-01');
-
-  display: flex;
-  flex-wrap: wrap;
-  gap: $spacing-02 $spacing-03;
-  align-items: center;
-  margin: $spacing-02 0 0;
-  color: $text-secondary;
-  font-variant-numeric: tabular-nums;
-
-  .cds--tag {
-    margin: 0;
-  }
-}
-
-.soc-pb__controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $spacing-03;
-  align-items: center;
-}
-
-// The next run's checks and policy, opened from the header.
-.soc-pb-settings {
+// The next run's checks and policy, in the side panel.
+.soc-settings {
   display: grid;
-  gap: $spacing-05;
-  padding: $spacing-05;
-  background: $layer-02;
-  border-top: 1px solid $border-subtle-01;
-
-  .cds--text-area {
-    max-width: 46rem;
-  }
+  gap: $spacing-06;
 }
 
-.soc-pb-settings__note {
+.soc-settings__note {
   @include type.type-style('body-compact-01');
 
-  max-width: 46rem;
   margin: 0;
   color: $text-secondary;
 }
 
 .soc-toggles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
   gap: $spacing-05;
 }
 
-.soc-pb__canvas {
+// ── The triage playbook: its steps in a row, live ──
+.soc-flow {
+  background: $layer-01;
+  border: 1px solid $border-subtle-01;
+}
+
+.soc-flow__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-03 $spacing-04;
+  align-items: center;
+  padding: $spacing-04 $spacing-05 0;
+}
+
+.soc-flow__title {
+  @include type.type-style('heading-compact-01');
+
+  margin: 0;
+}
+
+.soc-flow__state.cds--tag {
+  margin: 0;
+}
+
+.soc-flow__line {
+  @include type.type-style('body-compact-01');
+
+  color: $text-secondary;
+  font-variant-numeric: tabular-nums;
+}
+
+.soc-flow__details {
+  margin-inline-start: auto;
+}
+
+.soc-flow__canvas {
   position: relative;
-  overflow-x: auto;
-  background: $background;
-  border-top: 1px solid $border-subtle-01;
+  margin-inline: $spacing-03;
 
   .react-flow {
     background: transparent;
@@ -1233,67 +1256,94 @@ $pb-severity: (
   }
 }
 
-.soc-pb__surface {
-  height: 100%;
-}
-
-// A lane: its stage named down the left, a hairline under it.
-.soc-pb-lane {
+// A step: its status over its name.
+.soc-flow-node {
   display: flex;
-  width: 100%;
-  height: 100%;
-  border-bottom: 1px solid $border-subtle-01;
-  pointer-events: none;
-}
-
-.soc-pb-lane__label {
-  @include type.type-style('label-01');
-
-  display: flex;
-  align-items: center;
-  height: 100%;
-  padding: 0 $spacing-05;
-  color: $text-secondary;
-  border-inline-end: 1px solid $border-subtle-01;
-}
-
-// A task: what it does, what it found, and who answered in how long.
-.soc-pb-node {
-  display: grid;
-  grid-template-rows: auto auto 1fr;
+  flex-direction: column;
   gap: $spacing-02;
+  align-items: center;
+  justify-content: center;
   box-sizing: border-box;
   width: 100%;
   height: 100%;
   margin: 0;
-  padding: $spacing-03 $spacing-04;
+  padding: $spacing-02 $spacing-03;
   color: $text-primary;
   font: inherit;
-  text-align: start;
-  background: $layer-01;
-  border: 1px solid $border-subtle-01;
-  border-inline-start: 3px solid $pb-adapter;
+  text-align: center;
+  background: $layer-02;
+  border: 1px solid $border-subtle-02;
 }
 
-.soc-pb-node--base {
-  border-inline-start-color: $pb-base;
+.soc-flow-node__icon {
+  flex: none;
+  fill: $icon-secondary;
 }
 
-@each $name, $colour in $pb-severity {
-  .soc-pb-node--alert:has(.soc-pb-node__severity--#{$name}) {
-    border-inline-start-color: $colour;
+.soc-flow-node__label {
+  @include type.type-style('label-01');
+
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.soc-flow-node--pass .soc-flow-node__icon {
+  fill: $support-success;
+}
+
+.soc-flow-node--stop,
+.soc-flow-node--failed {
+  border-color: $support-error;
+
+  .soc-flow-node__icon {
+    fill: $support-error;
+  }
+}
+
+.soc-flow-node--warn {
+  border-color: $support-warning;
+
+  .soc-flow-node__icon {
+    fill: $support-warning;
+  }
+}
+
+.soc-flow-node--waiting,
+.soc-flow-node--skipped {
+  color: $text-secondary;
+  background: transparent;
+}
+
+.soc-flow-node--skipped {
+  border-style: dashed;
+}
+
+.soc-flow-node--running {
+  border-color: $interactive;
+  box-shadow: 0 0 0 1px $interactive;
+
+  .soc-flow-node__icon {
+    fill: $interactive;
   }
 
-  .soc-pb-node__severity--#{$name} {
-    color: $colour;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: soc-flow-pulse 1.6s ease-in-out infinite;
   }
 }
 
-.soc-pb-node--pick {
+@keyframes soc-flow-pulse {
+  50% {
+    box-shadow: 0 0 0 4px rgb(69 137 255 / 30%);
+  }
+}
+
+.soc-flow-node--pick {
   cursor: pointer;
 
   &:hover {
-    background: $layer-hover-01;
+    background: $layer-hover-02;
   }
 
   &:focus-visible {
@@ -1302,111 +1352,7 @@ $pb-severity: (
   }
 }
 
-.soc-pb-node--running {
-  border-color: $interactive;
-  box-shadow: 0 0 0 1px $interactive;
-
-  @media (prefers-reduced-motion: no-preference) {
-    animation: soc-pb-pulse 1.6s ease-in-out infinite;
-  }
-}
-
-@keyframes soc-pb-pulse {
-  50% {
-    box-shadow: 0 0 0 4px rgb(69 137 255 / 30%);
-  }
-}
-
-.soc-pb-node--waiting {
-  border-inline-start-color: $border-strong-01;
-}
-
-.soc-pb-node--skipped {
-  border-style: dashed;
-  border-inline-start-color: $border-strong-01;
-  opacity: 0.6;
-}
-
-.soc-pb-node--failed {
-  border-color: $support-error;
-}
-
-.soc-pb-node__task {
-  @include type.type-style('body-compact-01');
-
-  overflow: hidden;
-  font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.soc-pb-node__result {
-  @include type.type-style('label-01');
-
-  display: flex;
-  gap: $spacing-02;
-  align-items: center;
-  min-width: 0;
-  color: $text-secondary;
-
-  &.ask-tone--stop {
-    color: $text-error;
-  }
-
-  &.ask-tone--warn {
-    color: $support-warning;
-  }
-
-  &.ask-tone--pass {
-    color: $support-success;
-  }
-}
-
-.soc-pb-node--running .soc-pb-node__result {
-  color: $link-primary;
-}
-
-.soc-pb-node__words {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.soc-pb-node__status {
-  flex: none;
-  fill: currentcolor;
-}
-
-.soc-pb-node__severity {
-  @include type.type-style('label-01');
-
-  font-weight: 600;
-}
-
-.soc-pb-node__foot {
-  @include type.type-style('label-01');
-
-  display: flex;
-  gap: $spacing-03;
-  align-items: flex-end;
-  justify-content: space-between;
-  min-width: 0;
-  color: $text-helper;
-}
-
-.soc-pb-node__by {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.soc-pb-node__time {
-  flex: none;
-  font-variant-numeric: tabular-nums;
-}
-
-.soc-pb-handle.react-flow__handle {
+.soc-flow-handle.react-flow__handle {
   min-width: 0;
   min-height: 0;
   width: 1px;
@@ -1417,35 +1363,35 @@ $pb-severity: (
   pointer-events: none;
 }
 
-// The links: grey and dashed ahead of the run, solid behind it, blue and moving into the task
+// The links: grey and dashed ahead of the run, solid behind it, blue and moving into the step
 // that's running.
-.soc-pb-edge .react-flow__edge-path {
+.soc-flow-edge .react-flow__edge-path {
   stroke-width: 1.5;
 }
 
-.soc-pb-edge--idle .react-flow__edge-path {
+.soc-flow-edge--idle .react-flow__edge-path {
   stroke: #6f6f6f;
   stroke-dasharray: 4 4;
 }
 
-.soc-pb-edge--done .react-flow__edge-path {
+.soc-flow-edge--done .react-flow__edge-path {
   stroke: #8d8d8d;
 }
 
-.soc-pb-edge--live .react-flow__edge-path {
+.soc-flow-edge--live .react-flow__edge-path {
   stroke: #4589ff;
   stroke-width: 2;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .soc-pb .react-flow__edge.animated path {
+  .soc-flow .react-flow__edge.animated path {
     animation: none;
   }
 }
 
 // React Flow's credit, which its authors ask an app that doesn't pay for Pro to keep, in the
 // page's quiet colours.
-.soc-pb .react-flow__attribution,
+.soc-flow .react-flow__attribution,
 .try-flow .react-flow__attribution {
   padding: 0 $spacing-02;
   background: transparent;

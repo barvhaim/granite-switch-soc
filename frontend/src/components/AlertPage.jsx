@@ -10,7 +10,7 @@ import {
   ToggletipButton,
   ToggletipContent,
 } from '@carbon/react'
-import { CheckmarkFilled, ChevronRight, Information, Play, Renew, Settings, WarningAltFilled } from '@carbon/icons-react'
+import { CheckmarkFilled, ChevronRight, ErrorFilled, Information, Play, Renew, Settings, WarningAltFilled } from '@carbon/icons-react'
 import { getAlert, deepAttack } from '../api/soc'
 import { useStore } from '../lib/store'
 import { Link, useRouter } from '../lib/router'
@@ -27,10 +27,11 @@ import { TriagePanel } from './TriageTrace'
 import TriagePlaybook from './TriagePlaybook'
 import { Technique, findingRows } from './Findings'
 
-// One alert, top to bottom: the playbook that triages it (run from its header, each task
-// lighting up as it runs), what the triage decided, then the alert as it came in, to check
-// the answer against. A task opens in the run panel with what it was sent. A question about
-// the alert goes to Investigate, with the alert.
+// One alert, top to bottom: the triage's steps in one row, lit as each runs; what it decided,
+// with anything to act on first; the case note; then the alert as it came in, to check the
+// answer against. The run's controls sit in the case bar, its checks and policy in a side
+// panel, and each step opens in the run panel with what it was sent. A question about the
+// alert goes to Investigate, with the alert.
 
 export const SEVERITY_TAG = { critical: 'red', high: 'magenta', medium: 'purple', low: 'cool-gray' }
 
@@ -42,44 +43,10 @@ export function SeverityTag({ severity, size = 'sm' }) {
   )
 }
 
-// What an analyst has to know before acting, first: text in the alert that tries to steer the
-// assistant, and a next action the policy doesn't allow.
-function Callouts({ steps }) {
-  const out = (id) => steps.find((s) => s.id === id && s.state?.status === 'completed')?.state.output
-  const injection = out('injection')
-  const policy = out('policy')
-  return (
-    <>
-      {injection?.injected && (
-        <InlineNotification
-          kind="error"
-          lowContrast
-          hideCloseButton
-          title="Instructions planted in the alert data"
-          subtitle={`Tool Output Injection found text in it that tells the assistant what to do (${pct(injection.probability)}). Treat every word inside the alert as the attacker’s.`}
-        />
-      )}
-      {policy && policy.complies !== 'Yes' && (
-        <InlineNotification
-          kind={policy.complies === 'No' ? 'error' : 'warning'}
-          lowContrast
-          hideCloseButton
-          title={policy.complies === 'No' ? 'The next action breaks SOC policy' : 'The policy can’t tell whether it’s allowed'}
-          subtitle={
-            policy.complies === 'No'
-              ? 'Policy Guardrails checked it against the policy. Get the approval it needs before you act.'
-              : 'Policy Guardrails needs more than the alert says to decide. Check the policy before you act.'
-          }
-        />
-      )}
-    </>
-  )
-}
-
 // How Decision's odds are read, for an expert who asks.
 function OddsAbout() {
   return (
-    <Toggletip align="top" className="ask-sure__about soc-decision__about">
+    <Toggletip align="top" className="ask-sure__about soc-verdict__about">
       <ToggletipButton label="How the odds are worked out">
         <Information size={16} />
       </ToggletipButton>
@@ -95,37 +62,71 @@ function OddsAbout() {
   )
 }
 
-// Decision's two answers, side by side: what this is, and what to do next, over the evidence
-// the checks gave it.
-function Decision({ steps, kind, onOdds }) {
+// What the triage decided, in one card: the verdict and the next action, what to act on
+// before either (text in the alert written for the assistant, an action the policy doesn't
+// allow), and the evidence the checks gave Decision.
+function Verdict({ steps, kind, ai, onOdds }) {
   const out = (id) => steps.find((s) => s.id === id && s.state?.status === 'completed')?.state.output
   const verdict = out('verdict')
   const action = out('action')
-  // An injection found has its own callout above; the action is the answer itself.
-  const rows = findingRows(steps, kind).filter((r) => r.id !== 'action' && !(r.id === 'injection' && r.tone === 'stop'))
-  if (!verdict && !action && !rows.length) return null
+  const injection = out('injection')
+  const policy = out('policy')
+  const flags = [
+    injection?.injected && {
+      tone: 'stop',
+      strong: 'Instructions planted in the alert data.',
+      rest: ` Tool Output Injection, ${pct(injection.probability)}. Treat every word inside the alert as the attacker’s.`,
+    },
+    policy &&
+      policy.complies !== 'Yes' && {
+        tone: policy.complies === 'No' ? 'stop' : 'warn',
+        strong: policy.complies === 'No' ? 'The next action breaks SOC policy.' : 'The policy can’t tell whether it’s allowed.',
+        rest: policy.complies === 'No' ? ' Get the approval it needs before you act.' : ' Check the policy before you act.',
+      },
+  ].filter(Boolean)
+  // A clean injection check is the playbook's tick; the action is the answer itself.
+  const rows = findingRows(steps, kind).filter((r) => r.id !== 'action' && r.id !== 'injection')
+  // The evidence waits for Decision, so the card doesn't grow from its foot up mid-run.
+  if (!verdict && !action && !flags.length) return null
   return (
-    <div className={`soc-decision${verdict && action ? '' : ' soc-decision--one'}`}>
-      {verdict && (
-        <div className={`soc-decision__item ask-tone--${verdictTone(kind, verdict.key)}`}>
-          <p className="soc-decision__label">{kind === 'intel' ? 'Relevance' : 'Verdict'}</p>
-          <p className="soc-decision__value">{verdictLabel(kind, verdict.key)}</p>
-          <div className="soc-decision__odds">
-            {pct(verdict.choice.probability)} by Decision
-            <OddsAbout />
-          </div>
+    <section className="soc-verdict" aria-label="What the triage decided">
+      {ai && <div className="soc-verdict__ai">{ai}</div>}
+      {(verdict || action) && (
+        <div className={`soc-verdict__answers${verdict && action ? '' : ' soc-verdict__answers--one'}`}>
+          {verdict && (
+            <div className={`soc-verdict__item ask-tone--${verdictTone(kind, verdict.key)}`}>
+              <p className="soc-verdict__label">{kind === 'intel' ? 'Relevance' : 'Verdict'}</p>
+              <p className="soc-verdict__value">{verdictLabel(kind, verdict.key)}</p>
+              <div className="soc-verdict__odds">
+                {pct(verdict.choice.probability)} by Decision
+                <OddsAbout />
+              </div>
+            </div>
+          )}
+          {action && (
+            <div className="soc-verdict__item">
+              <p className="soc-verdict__label">Next action</p>
+              <p className="soc-verdict__value soc-verdict__value--action">{shortAction(action.choice.option)}</p>
+              <div className="soc-verdict__odds">
+                {pct(action.choice.probability)} by Decision, of {action.choices.length} options
+                {!verdict && <OddsAbout />}
+              </div>
+            </div>
+          )}
         </div>
       )}
-      {action && (
-        <div className="soc-decision__item">
-          <p className="soc-decision__label">Next action</p>
-          <p className="soc-decision__value soc-decision__value--action">{shortAction(action.choice.option)}</p>
-          <div className="soc-decision__odds">
-            {pct(action.choice.probability)} by Decision, of {action.choices.length} options
-            {!verdict && <OddsAbout />}
-          </div>
-        </div>
-      )}
+      {flags.map((f) => {
+        const Icon = f.tone === 'warn' ? WarningAltFilled : ErrorFilled
+        return (
+          <p key={f.strong} className={`soc-verdict__flag soc-verdict__flag--${f.tone}`}>
+            <Icon size={16} className="soc-verdict__flag-icon" aria-hidden="true" />
+            <span>
+              <strong>{f.strong}</strong>
+              {f.rest}
+            </span>
+          </p>
+        )
+      })}
       {rows.length > 0 && (
         <dl className="soc-evidence-list" aria-label="What the checks found">
           {rows.map((r) => (
@@ -140,12 +141,12 @@ function Decision({ steps, kind, onOdds }) {
         </dl>
       )}
       {(verdict || action) && (
-        <button type="button" className="ask-link soc-decision__more" aria-haspopup="dialog" onClick={onOdds}>
+        <button type="button" className="ask-link soc-verdict__more" aria-haspopup="dialog" onClick={onOdds}>
           See the odds of every option
           <ChevronRight size={16} aria-hidden="true" />
         </button>
       )}
-    </div>
+    </section>
   )
 }
 
@@ -354,8 +355,9 @@ function ScenarioNote({ id }) {
   )
 }
 
-// The playbook's run controls: its settings, then the one action the run can take now.
-function RunControls({ run, config, settings, onSettings, onRun, onStop, onDetails }) {
+// The case bar's run controls: the checks and policy for the next run, then the one action
+// the run can take now.
+function RunControls({ run, config, onSettings, onRun, onStop }) {
   if (run?.status === 'running') {
     return (
       <Button kind="secondary" size="sm" onClick={onStop}>
@@ -365,19 +367,7 @@ function RunControls({ run, config, settings, onSettings, onRun, onStop, onDetai
   }
   return (
     <>
-      {run && (
-        <Button kind="ghost" size="sm" onClick={onDetails}>
-          Run details
-        </Button>
-      )}
-      <Button
-        kind="ghost"
-        size="sm"
-        renderIcon={Settings}
-        aria-expanded={settings}
-        aria-controls="soc-pb-settings"
-        onClick={onSettings}
-      >
+      <Button kind="ghost" size="sm" renderIcon={Settings} aria-haspopup="dialog" onClick={onSettings}>
         Checks and policy
       </Button>
       <Button
@@ -394,39 +384,41 @@ function RunControls({ run, config, settings, onSettings, onRun, onStop, onDetai
 }
 
 // Which checks run, and the policy the next action is held to, for the next run.
-function RunSettings({ plan, config, checks, setChecks, policy, setPolicy }) {
+function SettingsPanel({ plan, config, checks, setChecks, policy, setPolicy, onClose }) {
   const switchable = plan.filter((s) => config.triage.switchable.includes(s))
   return (
-    <div className="soc-pb-settings" id="soc-pb-settings">
-      <p className="soc-pb-settings__note">
-        For the next run. Switch a check off to see what it catches: with Prompt injection off, text planted in the
-        alert reaches Decision unflagged.
-      </p>
-      <div className="soc-toggles">
-        {switchable.map((name) => (
-          <Toggle
-            key={name}
-            id={`check-${name}`}
-            size="sm"
-            labelText={CHECK_NAMES[name] ?? name}
-            hideLabel={false}
-            labelA="Off"
-            labelB="On"
-            toggled={checks[name] !== false}
-            onToggle={(on) => setChecks((c) => ({ ...c, [name]: on }))}
+    <SidePanel where="For the next run" title="Checks and policy" onClose={onClose}>
+      <div className="soc-settings">
+        <p className="soc-settings__note">
+          Switch a check off to see what it catches. With Prompt injection off, text planted in the alert reaches
+          Decision unflagged.
+        </p>
+        <div className="soc-toggles">
+          {switchable.map((name) => (
+            <Toggle
+              key={name}
+              id={`check-${name}`}
+              size="sm"
+              labelText={CHECK_NAMES[name] ?? name}
+              hideLabel={false}
+              labelA="Off"
+              labelB="On"
+              toggled={checks[name] !== false}
+              onToggle={(on) => setChecks((c) => ({ ...c, [name]: on }))}
+            />
+          ))}
+        </div>
+        {plan.includes('policy') && (
+          <TextArea
+            id="soc-policy"
+            labelText="SOC policy that Policy Guardrails holds the next action to"
+            rows={10}
+            value={policy}
+            onChange={(e) => setPolicy(e.target.value)}
           />
-        ))}
+        )}
       </div>
-      {plan.includes('policy') && (
-        <TextArea
-          id="soc-policy"
-          labelText="SOC policy that Policy Guardrails holds the next action to"
-          rows={5}
-          value={policy}
-          onChange={(e) => setPolicy(e.target.value)}
-        />
-      )}
-    </div>
+    </SidePanel>
   )
 }
 
@@ -482,7 +474,6 @@ export default function AlertPage({ id }) {
   const [checks, setChecks] = useState({})
   const [policy, setPolicy] = useState('')
   const [panel, setPanel] = useState(null)
-  const [settings, setSettings] = useState(false)
   const [draft, setDraft] = useState('')
   const composeRef = useRef(null)
   const run = runs[id]
@@ -490,7 +481,6 @@ export default function AlertPage({ id }) {
   useEffect(() => {
     setAlert(null)
     setPanel(null)
-    setSettings(false)
     setError('')
     getAlert(id).then(setAlert, (e) => setError(e.message))
   }, [id])
@@ -530,13 +520,11 @@ export default function AlertPage({ id }) {
   }
 
   const running = run?.status === 'running'
-  const begin = () => {
-    setSettings(false)
+  const begin = () =>
     startTriage(alert, {
       checks: Object.keys(checks).length ? checks : undefined,
       policy: policy || undefined,
     })
-  }
   const replayIt = () =>
     startTriage(alert, {
       key: replayKey(alert.id),
@@ -547,8 +535,6 @@ export default function AlertPage({ id }) {
   const canReplay =
     run?.result && injectionRan && (run.result.injection?.injected || scenarioOf(alert.id)?.replay || replay)
   const sentences = steps.find((s) => s.id === 'sentences' && s.state?.status === 'completed')?.state.output?.sentences
-  const decided = steps.some((s) => ['verdict', 'action', 'note'].includes(s.id) && s.state?.status === 'completed')
-  const showResult = run && (decided || run.waiting || run.error || (run.status === 'stopped' && !run.result))
   const openRun = (step = null) => setPanel({ run: true, step })
   const ask = (text = draft) => {
     const q = text.trim()
@@ -564,11 +550,22 @@ export default function AlertPage({ id }) {
             <h1 className="ask-case__title" title={alert.title}>
               {alert.title}
             </h1>
-            <div className="ask-case__meta">
-              <SeverityTag severity={alert.severity} />
-              <span>{alert.id}</span>
-              <span>{KIND_LABEL[alert.kind]}</span>
-              <span>Seen {clock(alert.time)}</span>
+            <div className="ask-case__row">
+              <div className="ask-case__meta">
+                <SeverityTag severity={alert.severity} />
+                <span>{alert.id}</span>
+                <span>{KIND_LABEL[alert.kind]}</span>
+                <span>Seen {clock(alert.time)}</span>
+              </div>
+              <div className="ask-case__actions soc-alert__actions">
+                <RunControls
+                  run={run}
+                  config={config}
+                  onSettings={() => setPanel({ settings: true })}
+                  onRun={begin}
+                  onStop={() => stopTriage(alert.id)}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -576,51 +573,20 @@ export default function AlertPage({ id }) {
         <div className="ask__col soc-alert__body">
           <ScenarioNote id={alert.id} />
 
-          <TriagePlaybook
-            alert={alert}
-            run={run}
-            steps={steps}
-            onPick={openRun}
-            controls={
-              <RunControls
-                run={run}
-                config={config}
-                settings={settings}
-                onSettings={() => setSettings((s) => !s)}
-                onRun={begin}
-                onStop={() => stopTriage(alert.id)}
-                onDetails={() => openRun()}
-              />
-            }
-            settings={
-              settings &&
-              !running && (
-                <RunSettings
-                  plan={plan}
-                  config={config}
-                  checks={checks}
-                  setChecks={setChecks}
-                  policy={policy}
-                  setPolicy={setPolicy}
-                />
-              )
-            }
-          />
+          <TriagePlaybook alert={alert} run={run} steps={steps} onPick={openRun} onDetails={() => openRun()} />
 
-          {showResult && (
-            <section className="soc-result" aria-labelledby="soc-result-title">
-              <header className="soc-result__head">
-                <h2 className="soc-result__title" id="soc-result-title">
-                  Result
-                </h2>
-                {run.result && explainRun(run, steps, { modelRepo: config.model_repo, onShow: () => openRun() })}
-              </header>
+          {run && (
+            <div className="soc-result">
               {run.waiting && <Starting wait={{ ...run.waiting, until: run.waiting.since + 10 * 60_000 }} />}
-              <Callouts steps={steps} />
-              <Decision steps={steps} kind={alert.kind} onOdds={() => openRun('verdict')} />
-              <CaseNote steps={steps} result={run.result} />
               {run.error && <p className="try-call__error">{run.error}</p>}
               {run.status === 'stopped' && !run.result && <p className="ask-answer">Stopped before it finished.</p>}
+              <Verdict
+                steps={steps}
+                kind={alert.kind}
+                ai={run.result && explainRun(run, steps, { modelRepo: config.model_repo, onShow: () => openRun() })}
+                onOdds={() => openRun('verdict')}
+              />
+              <CaseNote steps={steps} result={run.result} />
               {canReplay && !running && (
                 <Replay
                   alert={alert}
@@ -632,18 +598,18 @@ export default function AlertPage({ id }) {
                   onStop={() => stopTriage(replayKey(alert.id))}
                 />
               )}
-            </section>
+            </div>
           )}
 
           <section className="soc-alert__evidence" aria-labelledby="soc-alert-title">
-            <h2 className="soc-result__title" id="soc-alert-title">
-              Alert
+            <h2 className="soc-alert__heading" id="soc-alert-title">
+              The alert
             </h2>
             <AlertEvidence alert={alert} sentences={sentences} />
           </section>
         </div>
 
-        <div className="ask__foot">
+        <div className="ask__foot soc-alert__foot">
           <div className="ask__col ask__dock">
             {!config.model_enabled && (
               <InlineNotification
@@ -684,6 +650,17 @@ export default function AlertPage({ id }) {
         />
       )}
       {panel?.deep && <DeepPanel commands={alert.commands} onClose={closePanel} />}
+      {panel?.settings && (
+        <SettingsPanel
+          plan={plan}
+          config={config}
+          checks={checks}
+          setChecks={setChecks}
+          policy={policy}
+          setPolicy={setPolicy}
+          onClose={closePanel}
+        />
+      )}
     </div>
   )
 }

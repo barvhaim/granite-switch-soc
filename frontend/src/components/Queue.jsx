@@ -166,8 +166,7 @@ export default function Queue() {
         <div className="page-head__text">
           <h1 className="page-head__title">Alert queue</h1>
           <p className="page-head__lede">
-            Open an alert to triage it with one Granite Switch model, an adapter for each task, or triage the whole
-            queue at once. Alerts marked Demo each show one thing the adapters catch.
+            Open an alert to triage it, or triage them all. Each Demo alert shows one thing the adapters catch.
           </p>
         </div>
         {data && (
@@ -209,10 +208,7 @@ export default function Queue() {
         )}
         {!data && !error && <DataTableSkeleton columnCount={5} rowCount={8} showHeader={false} />}
         {data && (
-          <TableContainer
-            title={items.length ? plural(items.length, 'alert', 'alerts') : 'No alert matches'}
-            description={items.length ? 'Most severe first, then newest.' : 'Try fewer or other words.'}
-          >
+          <TableContainer aria-label="Alerts, most severe first">
             <TableToolbar aria-label="Search and triage">
               <TableToolbarContent>
                 <TableToolbarSearch
@@ -259,6 +255,7 @@ export default function Queue() {
                 onClose={() => setShut(batch.started)}
               />
             )}
+            {!items.length && <p className="queue__none">No alert matches. Try fewer or other words.</p>}
             {items.length > 0 && (
               <Table size="lg" aria-label="Alerts">
                 <TableHead>
