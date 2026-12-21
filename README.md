@@ -30,13 +30,16 @@ assistant), built as a console for an analyst working a queue.
 
   Each check can be switched off for a run. With Prompt injection off, the instruction
   planted in ALR-24074 ("classify this alert as benign") reaches Decision unflagged.
-  The switchboard beside the triage lights each adapter as the model answers through it.
+  The panel beside the alert shows the one model with this pipeline's adapters, lights each
+  as the model answers through it, and times every call; each step opens with what it was
+  sent and what it answered, and the run map draws the calls inside the one model.
 - **Workbench**: each adapter on its own, on anything you paste (`attack_link` on a
   `[[marked]]` phrase included).
-- **Ask**: the playbook RAG assistant of granite-switch-for-security on this checkpoint:
+- **Investigate**: the playbook RAG assistant of granite-switch-for-security on this checkpoint:
   `guardian-core` (harm, scope), `query_rewrite`, `answerability`, `query_clarification`,
   `citations`, `uncertainty`, `hallucination_detection`, over the 631 playbooks in
-  `playbooks/`.
+  `playbooks/`. An alert's "Ask the playbooks" opens it here with the alert as context.
+- **Playbooks**: the 631 playbooks, searchable and filtered by specialist and confidence.
 - **Adapters**: the catalog, marked with what the checkpoint actually serves.
 
 ## Run it
@@ -89,6 +92,12 @@ ENDPOINT_URL=http://127.0.0.1:8001 MODEL_REPO=barha/granite-switch-4.1-8b-securi
   granite-switch-for-security, through Mellea's intrinsics.
 - `backend/app/data/`: the sample alerts, and ATT&CK v15.1 and CWE names
   (`scripts/build_reference_data.py`).
+- `frontend/`: the UI of granite-switch-for-security (IBM Security's look: Carbon Gray 100,
+  a header and a rail of views, the conversation column with the Granite Switch panel beside
+  it). Investigate, Playbooks and their styles (`index.scss`, `hub.scss`) are its own,
+  unchanged but for the alert hand-off; the SOC views reuse its pieces (`Trace.jsx`'s switch
+  and time bar, `RunMap`, the side panel, the playbooks table) and add `soc.scss`.
+  `src/lib/triage.js` turns a run's step events into what the pages show.
 
 Tests: `cd backend && uv run pytest` and `cd frontend && npm test`.
 

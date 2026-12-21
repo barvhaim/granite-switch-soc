@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { getAdapters, getConfig, triage } from './api.js'
+import { getConfig } from '../api/client'
+import { getAdapters, triage } from '../api/soc'
 
 // What the whole portal shares: the server's config, the adapter catalog, and each alert's
 // triage run. A run lives here rather than in the alert page, so leaving the page doesn't
@@ -18,18 +19,6 @@ function loadRuns() {
   } catch {
     return {}
   }
-}
-
-// The step events of a run folded into one record per step, in pipeline order.
-export function foldSteps(events, plan, meta = {}) {
-  const steps = Object.fromEntries(
-    (plan || []).map((name) => [name, { step: name, status: 'pending', adapters: meta[name]?.adapters || [] }]),
-  )
-  for (const e of events) {
-    if (e.type !== 'step') continue
-    steps[e.step] = { ...(steps[e.step] || {}), ...e }
-  }
-  return Object.values(steps)
 }
 
 export function StoreProvider({ children }) {
@@ -72,7 +61,9 @@ export function StoreProvider({ children }) {
               if (event.type === 'result') return { ...run, result: event, status: 'done' }
               if (event.type === 'error') return { ...run, error: event.message, status: 'error' }
               if (event.type === 'starting') return { ...run, waiting: event }
-              return { ...run, waiting: null, events: [...run.events, event] }
+              // When it reached the page, so a running step's time can count up live.
+              const seen = event.type === 'step' ? { seen: performance.now() } : {}
+              return { ...run, waiting: null, events: [...run.events, { ...event, ...seen }] }
             }),
         })
         update(alert.id, (run) =>
@@ -93,21 +84,25 @@ export function StoreProvider({ children }) {
 
   const stopTriage = useCallback((id) => controllers.current[id]?.abort(), [])
 
-  // The adapter running right now, anywhere in the portal: what the switchboard lights.
-  const live = useMemo(() => {
-    const out = new Set()
+  // A workbench tool's call, for the header's mark: { at: adapter, busy } while it runs.
+  const [tool, setTool] = useState({ at: null, busy: false })
+
+  // What the model is doing for a running triage, anywhere in the portal, for the header's
+  // mark: the adapter the running step switches on, or the base model for the note.
+  const triageModel = useMemo(() => {
     for (const run of Object.values(runs)) {
-      if (run.status !== 'running') continue
+      if (run.status !== 'running' || run.waiting) continue
       const last = new Map()
       for (const e of run.events) if (e.type === 'step') last.set(e.step, e)
-      for (const e of last.values()) if (e.status === 'running') (e.adapters || []).forEach((a) => out.add(a))
+      const running = [...last.values()].find((e) => e.status === 'running')
+      if (running) return { at: running.adapters?.[0] ?? 'base', busy: true }
     }
-    return out
+    return { at: null, busy: false }
   }, [runs])
 
   const value = useMemo(
-    () => ({ config, configError, catalog, runs, startTriage, stopTriage, live }),
-    [config, configError, catalog, runs, startTriage, stopTriage, live],
+    () => ({ config, configError, catalog, runs, startTriage, stopTriage, triageModel, tool, setTool }),
+    [config, configError, catalog, runs, startTriage, stopTriage, triageModel, tool],
   )
   return <Store.Provider value={value}>{children}</Store.Provider>
 }

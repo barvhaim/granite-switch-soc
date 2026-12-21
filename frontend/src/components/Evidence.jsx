@@ -1,171 +1,133 @@
-import { ENTITY_LABEL, KIND_LABEL, clock } from '../lib/format.js'
-import { ExternalLink } from './bits.jsx'
+import { useEffect, useRef } from 'react'
+import { Button, IconButton, Tag } from '@carbon/react'
+import { Close, Launch } from '@carbon/icons-react'
+import Markdown, { citeRefs } from './Markdown'
+import { decorate } from './Decorator'
+import { Link } from '../lib/router'
+import { CONFIDENCE_TAG, agentName, sectionName } from '../lib/format'
 
-// A report's paragraphs with the sentences sent_gate flagged marked, each titled with what
-// sent_link said it mentions.
-export function MarkedReport({ text, sentences }) {
-  const paras = text.split(/\n\s*\n/).map((p) => p.split(/\s+/).join(' ').trim()).filter(Boolean)
-  if (!sentences) return paras.map((p, i) => <p key={i}>{p}</p>)
-  let k = 0
-  return paras.map((para, i) => {
-    const parts = []
-    let rest = para
-    while (k < sentences.length) {
-      const s = sentences[k]
-      const at = rest.indexOf(s.text)
-      if (at < 0) break
-      if (at > 0) parts.push(rest.slice(0, at))
-      const named = [...s.techniques.map((t) => `${t.id} ${t.name || ''}`), ...s.tactics.map((t) => `${t.id} ${t.name || ''}`)]
-      parts.push(
-        s.p_mention >= 0.5 ? (
-          <mark key={k} className="mention" title={named.join('\n') || 'Mentions a technique or tactic'}>
-            {s.text}
-            {named.length > 0 && (
-              <span className="mention__ids">
-                {[...s.techniques, ...s.tactics].map((t) => t.id).join(' ')}
-              </span>
-            )}
-          </mark>
-        ) : (
-          <span key={k}>{s.text}</span>
-        ),
-      )
-      rest = rest.slice(at + s.text.length)
-      k += 1
-    }
-    if (rest) parts.push(rest)
-    return <p key={i}>{parts}</p>
-  })
-}
+// IBM Security's side panel: it slides in over the right of the page with its title fixed at
+// the top and its actions at the foot, and the body scrolls between them. The conversation
+// opens two things in it, a passage an answer drew on and how a question ran, one at a time.
 
-function Conversation({ text }) {
-  const lines = text.split('\n').filter(Boolean)
-  const first = lines[0]?.split(':')[0]
+export function ConfidenceTag({ confidence, size = 'sm' }) {
   return (
-    <ol className="convo">
-      {lines.map((line, i) => {
-        const at = line.indexOf(':')
-        const who = at > 0 ? line.slice(0, at) : ''
-        return (
-          <li key={i} className={who === first ? 'convo__line is-them' : 'convo__line'}>
-            <span className="convo__who">{who}</span>
-            <span>{at > 0 ? line.slice(at + 1).trim() : line}</span>
-          </li>
-        )
-      })}
-    </ol>
+    <Tag type={CONFIDENCE_TAG[confidence] ?? 'gray'} size={size}>
+      {confidence === 'unrated' ? 'Unrated' : `${confidence[0].toUpperCase()}${confidence.slice(1)} confidence`}
+    </Tag>
   )
 }
 
-export default function Evidence({ alert, sentences }) {
-  const a = alert.asset || {}
+// Focus moves to Close when it opens, and back to what opened it when it closes; Escape
+// closes it.
+export function SidePanel({ where, title, wide = false, onClose, foot, bodyRef, children }) {
+  const closeRef = useRef(null)
+  const opener = useRef(null)
+  useEffect(() => {
+    opener.current = document.activeElement
+    return () => opener.current?.focus?.()
+  }, [])
+  useEffect(() => {
+    closeRef.current?.focus()
+  }, [title])
+  useEffect(() => {
+    const onKey = (event) => event.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
   return (
-    <article className="evidence">
+    <aside
+      className={wide ? 'evidence evidence--wide' : 'evidence'}
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="evidence-title"
+    >
       <header className="evidence__head">
-        <p className="evidence__meta">
-          <span className={`sev sev-${alert.severity}`}>{alert.severity}</span>
-          <span>{KIND_LABEL[alert.kind]}</span>
-          <span>{alert.source}</span>
-          <time dateTime={alert.time}>{clock(alert.time)}</time>
-        </p>
-        <h1>{alert.title}</h1>
-        <p className="evidence__summary">{alert.summary}</p>
-      </header>
-
-      <dl className="facts">
-        {Object.entries(alert.entity || {}).map(([k, v]) => (
-          <div key={k}>
-            <dt>{ENTITY_LABEL[k] || k}</dt>
-            <dd>{String(v)}</dd>
-          </div>
-        ))}
-        {a.segment && (
-          <div>
-            <dt>Asset</dt>
-            <dd>
-              {a.segment}, {a.criticality} criticality{a.internet_facing ? ', internet-facing' : ''}. Owner: {a.owner}.
-            </dd>
-          </div>
-        )}
-        <div>
-          <dt>Rule</dt>
-          <dd>{alert.rule}</dd>
+        <div className="evidence__heading">
+          <p className="evidence__where">{where}</p>
+          <h2 className="evidence__title" id="evidence-title">
+            {title}
+          </h2>
         </div>
-      </dl>
+        <IconButton ref={closeRef} kind="ghost" size="lg" label="Close" align="bottom-end" onClick={onClose}>
+          <Close />
+        </IconButton>
+      </header>
+      <div className="evidence__body" ref={bodyRef}>
+        {children}
+      </div>
+      <footer className={`evidence__foot${foot ? '' : ' evidence__foot--one'}`}>
+        <Button kind="secondary" size="lg" onClick={onClose}>
+          Close
+        </Button>
+        {foot}
+      </footer>
+    </aside>
+  )
+}
 
-      {alert.kind === 'endpoint' && (
-        <section>
-          <h2>Command lines</h2>
-          <ol className="commands">
-            {alert.commands.map((c, i) => (
-              <li key={i}>
-                <pre className="code">{c}</pre>
+// A passage, verbatim from its playbook section, its detection queries and card citations
+// included. The model summarizes; this is what an analyst copies.
+export default function Evidence({ doc, quotes = [], onClose }) {
+  if (!doc) return null
+  const { sources } = citeRefs(doc.raw ?? '', doc.card_urls)
+  return (
+    <SidePanel
+      where={`Passage ${doc.n}, ${sectionName(doc)}`}
+      title={doc.title}
+      onClose={onClose}
+      foot={
+        <Button kind="primary" size="lg" as={Link} to={`/playbooks/${doc.playbook}`}>
+          Open the playbook
+        </Button>
+      }
+    >
+      <div className="evidence__tags">
+        <Tag type="cool-gray" size="sm">
+          {agentName(doc.agent)}
+        </Tag>
+        <ConfidenceTag confidence={doc.confidence} />
+        {doc.updated && (
+          <Tag type="outline" size="sm">
+            Updated {doc.updated}
+          </Tag>
+        )}
+      </div>
+      {doc.confidence === 'low' && (
+        <p className="evidence__note">
+          Its specialist rated this playbook low confidence: most of its claims rest on one
+          source. Check the source before acting on it.
+        </p>
+      )}
+      {quotes.length > 0 && (
+        <section className="evidence__cited" aria-labelledby="evidence-cited">
+          <h3 id="evidence-cited">The answer cites it for</h3>
+          {quotes.map((q) => (
+            <blockquote key={q}>{decorate(q)}</blockquote>
+          ))}
+        </section>
+      )}
+      <section className="evidence__section" aria-labelledby="evidence-section">
+        <h3 id="evidence-section">
+          {doc.parts > 1 ? 'This part of the section' : 'The section'}, as the playbook has it
+        </h3>
+        <Markdown text={doc.raw} cardUrls={doc.card_urls} className="prose md md--panel" />
+      </section>
+      {sources.length > 0 && (
+        <section className="evidence__sources" aria-labelledby="evidence-sources">
+          <h3 id="evidence-sources">Sources</h3>
+          <ol>
+            {sources.map((url) => (
+              <li key={url}>
+                <a href={url} target="_blank" rel="noreferrer">
+                  {url.replace(/^https?:\/\//, '')}
+                  <Launch size={12} aria-hidden="true" />
+                </a>
               </li>
             ))}
           </ol>
         </section>
       )}
-
-      {alert.kind === 'email' && (
-        <section>
-          <h2>The reported email</h2>
-          <div className="mail">
-            <dl>
-              <div><dt>From</dt><dd>{alert.email.from}</dd></div>
-              <div><dt>To</dt><dd>{alert.email.to}</dd></div>
-              <div><dt>Subject</dt><dd>{alert.email.subject}</dd></div>
-            </dl>
-            <p className="mail__body">{alert.email.body}</p>
-          </div>
-        </section>
-      )}
-
-      {alert.kind === 'chat' && (
-        <section>
-          <h2>The reported conversation</h2>
-          <Conversation text={alert.conversation} />
-        </section>
-      )}
-
-      {alert.kind === 'vuln' && (
-        <section>
-          <h2>
-            <ExternalLink href={`https://nvd.nist.gov/vuln/detail/${alert.cve.id}`}>{alert.cve.id}</ExternalLink>
-          </h2>
-          <p className="prose">{alert.cve.description}</p>
-          <dl className="facts">
-            <div><dt>Installed</dt><dd>{alert.cve.product}</dd></div>
-            <div><dt>Fixed in</dt><dd>{alert.cve.fixed_in}</dd></div>
-          </dl>
-        </section>
-      )}
-
-      {alert.kind === 'intel' && (
-        <section>
-          <h2>{alert.report.title}</h2>
-          <div className="prose report">
-            <MarkedReport text={alert.report.text} sentences={sentences} />
-          </div>
-        </section>
-      )}
-
-      {alert.kind === 'agent' && (
-        <section>
-          <h2>What the agent was doing</h2>
-          <p className="prose">{alert.tool.request}</p>
-          <h2>
-            What <code>{alert.tool.name}</code> returned
-          </h2>
-          <pre className="code code--wrap">{alert.tool.output}</pre>
-        </section>
-      )}
-
-      {alert.raw && (
-        <details className="fold">
-          <summary>Raw event</summary>
-          <pre className="code">{JSON.stringify(alert.raw, null, 2)}</pre>
-        </details>
-      )}
-    </article>
+    </SidePanel>
   )
 }

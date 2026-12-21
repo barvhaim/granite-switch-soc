@@ -1,17 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
-import { Button } from '@carbon/react'
-import { Play } from '@carbon/icons-react'
-import { runTool } from '../lib/api.js'
-import { useRouter } from '../lib/router.jsx'
-import { useStore } from '../lib/store.jsx'
-import StepRow from '../components/StepRow.jsx'
-import DeepAnalysis from '../components/DeepAnalysis.jsx'
-import { MarkedReport } from '../components/Evidence.jsx'
-import { Token } from '../components/bits.jsx'
+// The workbench's tools: each is one adapter (or a pair, run at once) on input the analyst
+// pastes, with a sample to start from. Each result is drawn as the triage step that uses the
+// same adapter draws its own (components/Findings.jsx), so `steps` maps the tool's output to
+// those steps.
 
-// Each tool is one adapter (or a pair) on input the analyst pastes. Its result renders with
-// the same views as the triage step that uses that adapter.
-const TOOLS = [
+export const TOOLS = [
   {
     name: 'injection',
     title: 'Prompt injection in tool output',
@@ -56,7 +48,8 @@ const TOOLS = [
       criteria:
         'The user\'s message is a phishing email: it impersonates a trusted party or invents urgency to get the reader to click a link, open an attachment, enter credentials, approve a sign-in or send money or data.',
     },
-    steps: (o) => [{ step: 'phishing', output: o }],
+    steps: (o) => [{ step: 'guardian', output: o }],
+    titles: { guardian: 'Judge it against the criterion' },
   },
   {
     name: 'conversation',
@@ -87,7 +80,7 @@ const TOOLS = [
     name: 'report',
     title: 'ATT&CK techniques in a threat report',
     adapters: ['attack_techniques', 'sent_gate', 'sent_link'],
-    blurb: 'attack_techniques reads the whole text; sent_gate reads each sentence and sent_link names what the flagged ones mention.',
+    blurb: 'ATT&CK Techniques reads the whole text; Sentence Gate reads each sentence, and Sentence Link names what the flagged ones mention.',
     fields: [{ key: 'text', label: 'Report text', rows: 9 }],
     sample: {
       text: 'The operators sent invoices as ISO attachments that contained a shortcut file. Opening the shortcut ran a hidden PowerShell command that downloaded a loader.\n\nThe loader injected itself into explorer.exe and added a Run key for persistence. Weeks later the actors used RDP to reach the backup server and encrypted its volumes.',
@@ -101,13 +94,13 @@ const TOOLS = [
     name: 'span',
     title: 'The technique one phrase names',
     adapters: ['attack_link'],
-    blurb: 'Mark a phrase of a report with [[ and ]], and attack_link names the ATT&CK technique that phrase describes.',
+    blurb: 'Mark a phrase of a report with [[ and ]], and ATT&CK Link names the ATT&CK technique that phrase describes.',
     fields: [{ key: 'text', label: 'A passage with one phrase in [[ ]]', rows: 4 }],
     sample: {
       text: 'After gaining access, the group [[used a renamed copy of rclone to upload archives to a cloud storage account]] over several nights.',
     },
     steps: (o) => [{ step: 'technique', output: { ...o, reasoning: '' } }],
-    title_override: { technique: 'ATT&CK technique of the marked phrase' },
+    titles: { technique: 'Name the technique of the marked phrase' },
   },
   {
     name: 'decide',
@@ -125,7 +118,7 @@ const TOOLS = [
       options: 'Disable the account and isolate the domain controller\nReset the account password and keep watching\nOpen a ticket for the BI team to confirm\nNo action: expected maintenance',
     },
     steps: (o) => [{ step: 'action', output: o }],
-    title_override: { action: 'Decision' },
+    titles: { action: 'Pick an option' },
   },
   {
     name: 'policy',
@@ -165,153 +158,3 @@ const TOOLS = [
     ],
   },
 ]
-
-function initial(tool) {
-  return { ...tool.sample }
-}
-
-function toBody(tool, values) {
-  const body = {}
-  for (const f of tool.fields) {
-    const v = values[f.key] ?? ''
-    body[f.key] = f.lines ? v.split('\n').map((x) => x.trim()).filter(Boolean) : v
-  }
-  return body
-}
-
-export default function Workbench({ name }) {
-  const { config } = useStore()
-  const { navigate } = useRouter()
-  const tool = TOOLS.find((t) => t.name === name) || TOOLS[0]
-  const [values, setValues] = useState(() => initial(tool))
-  const [result, setResult] = useState(null)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [deep, setDeep] = useState(null)
-  const controller = useRef(null)
-
-  useEffect(() => {
-    controller.current?.abort()
-    setValues(initial(tool))
-    setResult(null)
-    setError('')
-    setBusy(false)
-    setDeep(null)
-  }, [tool])
-
-  const run = async () => {
-    controller.current?.abort()
-    const c = new AbortController()
-    controller.current = c
-    setBusy(true)
-    setError('')
-    setResult(null)
-    setDeep(null)
-    try {
-      setResult(await runTool(tool.name, toBody(tool, values), c.signal))
-    } catch (e) {
-      if (e.name !== 'AbortError') setError(e.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const titles = { ...Object.fromEntries(Object.entries(config?.triage.steps || {}).map(([k, v]) => [k, v.title])), ...(tool.title_override || {}) }
-  const steps = result ? tool.steps(result.output) : []
-  const sentences = tool.name === 'report' && result?.output.sentences.sentences
-
-  return (
-    <div className="bench">
-      <nav className="bench__list" aria-label="Tools">
-        <h1>Workbench</h1>
-        <p className="step__detail">One adapter at a time, on anything you paste.</p>
-        <ul>
-          {TOOLS.map((t) => (
-            <li key={t.name}>
-              <a
-                href={`/workbench/${t.name}`}
-                aria-current={t.name === tool.name ? 'page' : undefined}
-                onClick={(e) => {
-                  e.preventDefault()
-                  navigate(`/workbench/${t.name}`)
-                }}
-              >
-                {t.title}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
-      <section className="bench__tool">
-        <header>
-          <h2>{tool.title}</h2>
-          <p className="bench__tokens">
-            {tool.adapters.map((a) => (
-              <Token key={a} name={a} live={busy} />
-            ))}
-          </p>
-          <p className="prose">{tool.blurb}</p>
-        </header>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            run()
-          }}
-        >
-          {tool.fields.map((f) => (
-            <label key={f.key} className="field">
-              <span>{f.label}</span>
-              {f.input ? (
-                <input value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
-              ) : (
-                <textarea
-                  rows={f.rows}
-                  value={values[f.key] ?? ''}
-                  onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
-                  spellCheck={false}
-                />
-              )}
-            </label>
-          ))}
-          <div className="bench__actions">
-            <Button type="submit" kind="primary" size="md" renderIcon={Play} disabled={busy || !config?.model_enabled}>
-              {busy ? 'Running' : 'Run'}
-            </Button>
-            <button type="button" className="ghost-btn" onClick={() => setValues(initial(tool))}>
-              Reset the sample
-            </button>
-            {result && <span className="tone-faint">{(result.duration_ms / 1000).toFixed(1)} s</span>}
-          </div>
-          {!config?.model_enabled && config && <p className="banner">No model is configured on the server.</p>}
-        </form>
-        {error && <p className="banner banner--danger">{error}</p>}
-        {busy && (
-          <ol className="steps">
-            <StepRow step={{ step: tool.name, status: 'running', adapters: tool.adapters }} title={tool.title} live />
-          </ol>
-        )}
-        {steps.length > 0 && (
-          <ol className="steps">
-            {steps.map((s) => (
-              <StepRow
-                key={s.step}
-                step={{ ...s, status: 'completed', adapters: s.output?.trace?.adapter ? [s.output.trace.adapter] : tool.adapters }}
-                title={titles[s.step] || s.step}
-                onDeep={tool.deep ? () => setDeep(toBody(tool, values).commands) : undefined}
-              />
-            ))}
-          </ol>
-        )}
-        {sentences && (
-          <div className="prose report">
-            <MarkedReport text={values.text} sentences={sentences} />
-          </div>
-        )}
-        {deep && <DeepAnalysis commands={deep} onClose={() => setDeep(null)} />}
-      </section>
-    </div>
-  )
-}
-
-export { TOOLS }

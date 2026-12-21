@@ -104,7 +104,10 @@ def playbook_meta(p: corpus_module.Playbook, sections: list[str]) -> dict[str, A
         "agent": p.agent,
         "confidence": p.confidence,
         "updated": p.updated,
+        "version": p.version,
         "sources": p.sources,
+        "claims": p.claims,
+        "single_source_claims": p.single_source_claims,
         "sections": sections,
         "custom": p.folder.startswith("custom"),
     }
@@ -259,13 +262,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "model_repo": s.model_repo if s.model_enabled else "",
             "adapters_served": sorted(sw.adapters) if sw else [],
             "triage": triage.summary(),
-            "ask": {"steps": list(workflow.STEPS), "toggles": list(workflow.TOGGLES)},
+            # What the Investigate view (ported from granite-switch-for-security) reads.
+            "rag_enabled": s.model_enabled,
+            "adapters": sorted(workflow.REQUIRED | workflow.OPTIONAL),
+            "steps": list(workflow.STEPS),
+            "toggles": list(workflow.TOGGLES),
+            "voice": {"enabled": False, "name": "", "sample_rate": 0},
+            "hub_url": s.hub_url,
             "top_k": s.top_k,
             "retrieval": request.app.state.retriever.summary(),
             "corpus": {
                 "playbooks": len(corpus.playbooks),
                 "passages": len(corpus.passages),
                 "agents": dict(Counter(p.agent for p in corpus.playbooks).most_common()),
+                "confidence": dict(Counter(p.confidence for p in corpus.playbooks).most_common()),
+                "custom": sum(p.folder.startswith("custom") for p in corpus.playbooks),
             },
             "organization": request.app.state.queue["organization"],
             "attack_version": reference.attack_version(),
@@ -413,19 +424,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def playbooks(
         request: Request,
         q: Annotated[str, Query(max_length=500)] = "",
-        limit: Annotated[int, Query(ge=1, le=1000)] = 50,
+        agent: str = "",
+        confidence: str = "",
+        limit: Annotated[int, Query(ge=1, le=1000)] = 1000,
     ) -> dict[str, Any]:
         corpus = request.app.state.corpus
         sections = request.app.state.sections
-        chosen = list(corpus.playbooks)
+        chosen = [
+            p
+            for p in corpus.playbooks
+            if (not agent or p.agent == agent) and (not confidence or p.confidence == confidence)
+        ]
         if q.strip():
-            ranked = await asyncio.to_thread(request.app.state.retriever.bm25.search, q, 400)
+            allowed = {p.id for p in chosen}
+            bm25 = request.app.state.retriever.bm25
+            ranked = await asyncio.to_thread(bm25.search, q, 400)
             order: dict[str, float] = {}
             for i, score in ranked:
-                order.setdefault(corpus.passages[i].playbook.id, score)
+                pid = corpus.passages[i].playbook.id
+                if pid in allowed and pid not in order:
+                    order[pid] = score
             chosen = sorted((p for p in chosen if p.id in order), key=lambda p: -order[p.id])
         else:
-            chosen.sort(key=lambda p: (p.agent, p.title.lower()))
+            chosen = sorted(chosen, key=lambda p: (p.agent, p.title.lower()))
         return {
             "total": len(chosen),
             "items": [playbook_meta(p, sections.get(p.id, [])) for p in chosen[:limit]],
@@ -436,7 +457,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         p = request.app.state.corpus.playbook(playbook_id)
         if p is None:
             raise HTTPException(status_code=404, detail="No such playbook.")
-        return {**playbook_meta(p, request.app.state.sections.get(p.id, [])), "body": p.body}
+        return {
+            **playbook_meta(p, request.app.state.sections.get(p.id, [])),
+            "body": p.body,
+            "urls": p.urls,
+            "path": p.path,
+        }
 
     s = settings or get_settings()
     static = Path(s.static_dir)

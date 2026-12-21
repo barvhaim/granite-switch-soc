@@ -1,0 +1,2763 @@
+@use 'hub';
+
+@use '@carbon/react/scss/spacing' as *;
+@use '@carbon/react/scss/type';
+@use '@carbon/react/scss/theme' as *;
+@use '@carbon/react/scss/breakpoint' as *;
+@use '@carbon/react/scss/motion' as *;
+
+// IBM Security's look (Carbon for IBM Security, @carbon/ibm-security): Carbon's Gray 100
+// theme, its default, square, on IBM Plex. A header across the top, a rail of the views down
+// the left, panels a layer up from the page, and a side panel that slides in for detail.
+// Plex Mono is kept for data an analyst copies: decorated values and detection queries.
+
+$rail: 3rem;
+$header: 3rem;
+// Carbon AI Chat rounds its bubbles, starters and prompt line, where the rest of Carbon is square.
+$chat-radius: 0.5rem;
+
+body {
+  background: #161616; // gray 100, so an overscroll shows the page, not white
+}
+
+.app {
+  min-height: 100vh;
+  color: $text-primary;
+  background: $background;
+}
+
+// Carbon's rail is 3rem on a wide window and hidden behind the menu button below it.
+.app-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  padding-top: $header;
+  overflow-x: clip;
+  font-variant-numeric: tabular-nums;
+
+  @include breakpoint(lg) {
+    margin-inline-start: $rail;
+  }
+}
+
+// Carbon leaves its rail showing on a narrow window, over the page. Below the wide layout
+// it hides behind the header's menu button and opens over the page from there.
+@include breakpoint-down(lg) {
+  .cds--side-nav--rail:not(.cds--side-nav--expanded) {
+    width: 0;
+    overflow: hidden;
+  }
+}
+
+.app-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.workspace {
+  flex: 1;
+  padding: $spacing-06 $spacing-07 $spacing-09;
+
+  @include breakpoint-down(md) {
+    padding: $spacing-05 $spacing-05 $spacing-08;
+  }
+}
+
+// The page's title and what it runs on, as IBM Security heads a page: the title and a line
+// on the left, the facts on the right, a rule under both.
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-05 $spacing-09;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: $spacing-06;
+  padding-bottom: $spacing-06;
+  border-bottom: 1px solid $border-subtle-01;
+}
+
+.page-head__text {
+  max-width: 44rem;
+}
+
+.page-head__title {
+  @include type.type-style('productive-heading-04');
+
+  margin: 0 0 $spacing-03;
+}
+
+.page-head__lede {
+  @include type.type-style('body-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+.page-head__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-04 $spacing-07;
+  margin: 0;
+
+  dt {
+    @include type.type-style('label-01');
+
+    margin-bottom: $spacing-02;
+    color: $text-secondary;
+  }
+
+  dd {
+    @include type.type-style('body-compact-01');
+
+    margin: 0;
+  }
+
+  a {
+    color: $link-primary;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+// A call's colour, the same wherever it shows: the header's mark, the side panel's switch and
+// the time bar. Slots 1 to 3 of the dataviz reference palette, dark steps, which validate as
+// a set on a dark surface: blue for an adapter call, orange for the base model's answer, aqua
+// for the search.
+$speed-adapter: #338ced;
+$speed-answer: #e76624;
+$speed-search: #00a888;
+
+// The name as IBM sets a product's: IBM, then the product in semibold, then what this one is
+// for, lighter. The mark beside it is the logo, live (App.jsx BrandMark).
+// HeaderName wraps what it's given in a span of its own.
+.app-brand > span {
+  display: inline-flex;
+  gap: 0.25em;
+  align-items: center;
+
+  .app-brand__mark {
+    margin-inline-end: $spacing-03;
+  }
+}
+
+.app-brand__ibm,
+.app-brand__for {
+  font-weight: 400;
+}
+
+.app-brand__for {
+  color: $text-secondary;
+}
+
+.app-brand__mark {
+  --brand-tint: transparent;
+
+  display: block;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  transition: filter $duration-moderate-02 motion(standard, productive);
+
+  &[data-call='adapter'] {
+    --brand-tint: #{$speed-adapter};
+  }
+
+  &[data-call='base'] {
+    --brand-tint: #{$speed-answer};
+  }
+
+  &[data-busy] {
+    filter: drop-shadow(0 0 0.375rem var(--brand-tint));
+  }
+
+  .gs-cube {
+    width: 100%;
+    height: 100%;
+  }
+}
+
+// The model the app runs, quiet beside the name; the side panel says the rest.
+.app-brand__model {
+  @include type.type-style('label-01');
+
+  align-self: center;
+  margin-inline-start: $spacing-03;
+  padding: 0 $spacing-03;
+  color: $text-secondary;
+  white-space: nowrap;
+  border: 1px solid $border-strong-01;
+  border-radius: 1rem;
+
+  @include breakpoint-down(md) {
+    display: none;
+  }
+}
+
+// The hub marks its composer with the model's dots; on Gray 100 they read as a spinner.
+.chat-compose__box > .chat-dots {
+  display: none;
+}
+
+// The run map's model tab is drawn in the theme's inverse, so its name takes the inverse text.
+.try-flow__model-name {
+  color: $text-inverse;
+}
+
+.try-panel__empty {
+  @include type.type-style('body-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+// ── Ask: one column of questions and answers ──
+// Each question, a line saying what the checks decided, and the answer with the passages
+// behind it, in a column as wide as a comfortable line. How a question ran opens in the side
+// panel; before the first question, the map of how one runs sits under the questions to try,
+// wider than the column, since its calls run left to right.
+.ask {
+  display: flex;
+  flex: 1;
+}
+
+.ask__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: $spacing-09 $spacing-07 0;
+
+  @include breakpoint-down(md) {
+    padding: $spacing-07 $spacing-05 0;
+  }
+}
+
+// ── The steps beside the conversation, live ──
+// On a wide screen only: below that the status line under each answer says the same in one
+// line, and How it ran opens the full list.
+.ask-trace {
+  display: none;
+
+  @include breakpoint(lg) {
+    position: sticky;
+    top: $header;
+    display: flex;
+    flex: 0 0 22rem;
+    flex-direction: column;
+    gap: $spacing-06;
+    align-self: flex-start;
+    height: calc(100vh - #{$header});
+    padding: $spacing-06 $spacing-05;
+    overflow-y: auto;
+    border-inline-start: 1px solid $border-subtle-01;
+  }
+}
+
+// The one model and its adapters, lit as each is switched on: the point the page makes,
+// so it heads the panel. The light is Carbon's AI aura, since it marks the model at work.
+// A call's colour, the time bar's, on the card's switch and the wash behind the cube.
+$switch-row: 1.75rem;
+
+.ask-switch {
+  --ask-tint: #{$speed-adapter};
+
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-03;
+  padding: $spacing-05;
+  background: $layer-01;
+  border: 1px solid $border-subtle-01;
+  border-radius: $chat-radius;
+
+  &[data-on='base'] {
+    --ask-tint: #{$speed-answer};
+  }
+}
+
+.ask-switch__name {
+  @include type.type-style('heading-compact-02');
+
+  margin: 0;
+}
+
+.ask-switch__lede,
+.ask-switch__now {
+  @include type.type-style('label-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+.ask-switch__now {
+  min-height: 1rem;
+  color: $text-primary;
+}
+
+// The logo as the model, the switch beside it.
+.ask-switch__stage {
+  display: flex;
+  gap: $spacing-04;
+  align-items: center;
+  margin-block: $spacing-03;
+}
+
+.ask-switch__model {
+  position: relative;
+  flex: none;
+  width: 5.5rem;
+  height: 5.5rem;
+}
+
+// A wash of the call's colour behind the cube while the model works.
+.ask-switch__halo {
+  position: absolute;
+  inset: -1.25rem;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--ask-tint) 38%, transparent),
+    transparent
+  );
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity $duration-slow-02 motion(standard, expressive);
+
+  .ask-switch[data-busy] & {
+    opacity: 1;
+  }
+}
+
+.ask-switch__cube {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+// One position per adapter and one for none, of equal height, so the thumb slides by its own
+// height from one to the next.
+.ask-switch__track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.ask-switch__thumb {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: $switch-row;
+  background: color-mix(in srgb, var(--ask-tint) 22%, transparent);
+  border: 1px solid var(--ask-tint);
+  border-radius: 999px;
+  box-shadow: 0 0 0.75rem color-mix(in srgb, var(--ask-tint) 45%, transparent);
+  transform: translateY(calc(var(--at) * 100%));
+  opacity: 0;
+  transition:
+    transform $duration-slow-02 motion(standard, expressive),
+    opacity $duration-moderate-02 motion(standard, productive),
+    background-color $duration-moderate-02 motion(standard, productive),
+    border-color $duration-moderate-02 motion(standard, productive);
+
+  &[data-shown] {
+    opacity: 1;
+  }
+}
+
+.ask-switch__adapters {
+  position: relative;
+  display: grid;
+  grid-auto-rows: $switch-row;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-switch__adapter {
+  @include type.type-style('body-compact-01');
+
+  display: flex;
+  gap: $spacing-02;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding-inline: $spacing-03;
+  color: $text-secondary;
+  transition: color $duration-moderate-02 motion(standard, productive);
+}
+
+.ask-switch__adapter-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+// A dot for each position that ran for this question.
+.ask-switch__light {
+  flex: none;
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+}
+
+.ask-switch__adapter--on,
+.ask-switch__adapter--used {
+  color: $text-primary;
+}
+
+.ask-switch__adapter--used .ask-switch__light {
+  background: $icon-secondary;
+}
+
+// The logo, from the hub's how-it-works page: the small cube takes the logo's own blue and
+// teal when an adapter is on and fades to a white trace for the base model alone. A new
+// adapter's cube drops into place; while a call runs, the part doing the work breathes.
+.gs-cube {
+  display: block;
+  overflow: visible;
+}
+
+.gs-cube__inner {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity $duration-moderate-02 motion(standard, expressive);
+}
+
+.gs-cube__face {
+  transition: fill $duration-moderate-02 motion(standard, expressive);
+}
+
+.gs-cube__face--side {
+  fill: #0c9fa6;
+  opacity: 0.65;
+}
+
+.gs-cube__face--floor {
+  fill: #000fff;
+  opacity: 0.65;
+}
+
+.gs-cube__face--far {
+  fill: #0c9fa6;
+  opacity: 0.34;
+}
+
+.gs-cube__face--lid {
+  fill: #f7fdf9;
+  opacity: 0.65;
+}
+
+.gs-cube[data-on='base'] {
+  .gs-cube__face {
+    fill: #fff;
+  }
+
+  .gs-cube__inner {
+    opacity: 0.3;
+  }
+}
+
+@keyframes gs-plug {
+  from {
+    opacity: 0;
+    transform: translateY(-22%) scale(0.7);
+  }
+}
+
+@keyframes gs-breathe {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.gs-cube[data-on='adapter'] .gs-cube__inner {
+  animation: gs-plug $duration-slow-01 motion(entrance, expressive);
+}
+
+.gs-cube--busy[data-on='adapter'] .gs-cube__inner {
+  animation:
+    gs-plug $duration-slow-01 motion(entrance, expressive),
+    gs-breathe 1.2s motion(standard, expressive) $duration-slow-01 infinite;
+}
+
+.gs-cube--busy[data-on='base'] .gs-cube__outer {
+  animation: gs-breathe 1.2s motion(standard, expressive) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gs-cube .gs-cube__inner,
+  .gs-cube .gs-cube__outer {
+    animation: none !important;
+  }
+
+  .ask-switch__thumb,
+  .ask-switch__halo {
+    transition: none;
+  }
+}
+
+
+.ask-speed {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-02;
+  margin-top: $spacing-03;
+  padding-top: $spacing-05;
+  border-top: 1px solid $border-subtle-01;
+}
+
+.ask-speed__empty,
+.ask-speed__label,
+.ask-speed__each {
+  @include type.type-style('label-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+.ask-speed__empty {
+  margin-top: $spacing-03;
+  padding-top: $spacing-05;
+  border-top: 1px solid $border-subtle-01;
+}
+
+.ask-speed__value {
+  @include type.type-style('productive-heading-05');
+
+  margin: 0;
+  color: $text-primary;
+  font-variant-numeric: normal;
+}
+
+.ask-speed__each {
+  color: $text-primary;
+}
+
+.ask-speed__bar {
+  display: flex;
+  gap: 2px;
+  height: 0.5rem;
+  margin-top: $spacing-04;
+  overflow: hidden;
+  border-radius: 0.25rem;
+}
+
+.ask-speed__part {
+  flex-basis: 0;
+  min-width: 2px;
+  transition: opacity $duration-fast-01 motion(standard, productive);
+}
+
+.ask-speed__bar:hover .ask-speed__part:not(.ask-speed__part--hover) {
+  opacity: 0.45;
+}
+
+.ask-speed__part--adapter {
+  background: $speed-adapter;
+}
+
+.ask-speed__part--answer {
+  background: $speed-answer;
+}
+
+.ask-speed__part--search {
+  background: $speed-search;
+}
+
+.ask-speed__legend,
+.ask-speed__readout {
+  @include type.type-style('label-01');
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-02 $spacing-05;
+  margin: $spacing-03 0 0;
+  padding: 0;
+  color: $text-secondary;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    gap: $spacing-02;
+    align-items: center;
+  }
+}
+
+.ask-speed__readout {
+  gap: $spacing-02;
+  align-items: center;
+}
+
+.ask-speed__swatch {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 2px;
+}
+
+.ask-speed__amount {
+  margin-inline-start: $spacing-02;
+  color: $text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+.ask-trace__title {
+  @include type.type-style('heading-compact-01');
+
+  margin: 0;
+}
+
+.ask-trace__for {
+  @include type.type-style('label-01');
+
+  display: -webkit-box;
+  margin: $spacing-02 0 0;
+  overflow: hidden;
+  color: $text-secondary;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.ask-trace__wake {
+  @include type.type-style('label-01');
+
+  margin: $spacing-03 0 0;
+  color: $text-helper;
+}
+
+.ask-trace__steps {
+  margin: 0 (-$spacing-03);
+  padding: 0;
+  list-style: none;
+}
+
+// A line runs down through the icons, from each step to the next.
+.ask-trace__step {
+  position: relative;
+
+  &:not(:last-child)::before {
+    position: absolute;
+    inset-block: calc(#{$spacing-03} + 1.25rem) (-$spacing-03 + 0.25rem);
+    inset-inline-start: calc(#{$spacing-03} + 0.5rem - 0.5px);
+    width: 1px;
+    background: $border-subtle-01;
+    content: '';
+  }
+}
+
+.ask-trace__row {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) auto;
+  column-gap: $spacing-03;
+  align-items: baseline;
+  width: 100%;
+  padding: $spacing-03;
+  color: $text-primary;
+  font: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+
+  > svg {
+    align-self: start;
+    margin-top: 0.125rem;
+  }
+}
+
+button.ask-trace__row {
+  cursor: pointer;
+
+  &:hover {
+    background: $layer-hover-01;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: -2px;
+  }
+}
+
+.ask-trace__name {
+  @include type.type-style('body-compact-01');
+}
+
+.ask-trace__time {
+  @include type.type-style('label-01');
+
+  color: $text-secondary;
+}
+
+.ask-trace__by,
+.ask-trace__note {
+  @include type.type-style('label-01');
+
+  grid-column: 2 / -1;
+  overflow-wrap: anywhere;
+}
+
+.ask-trace__by {
+  color: $text-secondary;
+}
+
+.ask-trace__note {
+  display: -webkit-box;
+  margin-top: $spacing-01;
+  overflow: hidden;
+  color: $text-primary;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ask-trace__step--waiting,
+.ask-trace__step--skipped {
+  .ask-trace__name,
+  .ask-trace__note {
+    color: $text-secondary;
+  }
+}
+
+.ask-trace__step--running .ask-trace__icon {
+  animation: ask-turn 1.6s linear infinite;
+}
+
+// The steps sit beside the conversation there, so the welcome needn't point to them.
+.ask-link.ask-welcome__how {
+  @include breakpoint(lg) {
+    display: none;
+  }
+}
+
+.ask-trace__foot {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-03;
+  align-items: flex-start;
+  margin-top: auto;
+}
+
+.ask-trace__fine {
+  @include type.type-style('label-01');
+
+  margin: 0;
+  color: $text-helper;
+}
+
+.ask__col,
+.ask__wide {
+  width: 100%;
+  margin-inline: auto;
+}
+
+.ask__col {
+  max-width: 42rem; // Carbon AI Chat's 672 px, the field included
+}
+
+.ask__wide {
+  max-width: 76rem;
+}
+
+// The field stays at the foot of the window, so a follow-up is always one keystroke away;
+// the page fades out under it, edge to edge, rather than meeting it at a hard line.
+.ask__foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 20; // over a snippet's Show more, which Carbon lifts to 10
+  margin: auto (-$spacing-07) 0;
+  padding: $spacing-07 $spacing-07 $spacing-05;
+  background: linear-gradient(to bottom, rgba(22, 22, 22, 0), $background $spacing-07);
+
+  @include breakpoint-down(md) {
+    margin-inline: -$spacing-05;
+    padding: $spacing-05 $spacing-05 $spacing-03;
+  }
+
+  .cds--inline-notification {
+    max-width: none;
+    margin: 0;
+  }
+}
+
+.ask__dock {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-03;
+}
+
+.ask .chat-compose__row {
+  padding-inline: 0;
+}
+
+// In line with the placeholder inside the box.
+.ask .try-compose__note {
+  padding-inline: $spacing-05;
+}
+
+// The ghost button pads its label; pull it out so the icon lines up with the box edge.
+.chat-compose__reset.cds--btn {
+  margin-inline: auto (-$spacing-03);
+}
+
+.ask .chat-compose__box {
+  align-items: flex-end;
+  padding: $spacing-02 $spacing-02 $spacing-02 $spacing-05;
+  background: $layer-01;
+  border: 1px solid $border-strong-01;
+  border-radius: $chat-radius;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+
+  &:focus-within {
+    border-color: $focus;
+    box-shadow: 0 0 0 1px $focus;
+  }
+}
+
+.ask .chat-compose__input {
+  @include type.type-style('body-01');
+
+  min-height: 2.5rem;
+  padding: $spacing-04 0 $spacing-03;
+}
+
+.ask .chat-compose__send.cds--btn {
+  width: 2.5rem;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  min-height: 2.5rem;
+  border-radius: calc(#{$chat-radius} - 2px);
+
+  &:not(:disabled) svg {
+    fill: $icon-primary;
+  }
+}
+
+// ── An investigation ──
+// The bar over the conversation names it by the question that opened it, says when it
+// opened and whose playbooks it drew on, and holds what to do with it. It spans the main
+// area, its words lined up with the conversation's column, and stays in view on a wide
+// screen, so the turns keep its height as their scroll margin.
+.ask__main--case {
+  padding-top: 0;
+}
+
+.ask-case {
+  margin: 0 (-$spacing-07) $spacing-03;
+  padding: $spacing-05 $spacing-07 $spacing-02;
+  background: $background;
+  border-bottom: 1px solid $border-subtle-01;
+
+  @include breakpoint(md) {
+    position: sticky;
+    top: $header;
+    z-index: 3;
+  }
+
+  @include breakpoint-down(md) {
+    margin-inline: -$spacing-05;
+    padding-inline: $spacing-05;
+  }
+}
+
+.ask-case__title {
+  @include type.type-style('heading-03');
+
+  margin: 0;
+
+  // Kept in view on a wide screen, so one line; on a phone it scrolls away, so all of it.
+  @include breakpoint(md) {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.ask-case__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 $spacing-05;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ask-case__meta {
+  @include type.type-style('label-01');
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-02 $spacing-05;
+  margin: 0;
+  color: $text-secondary;
+}
+
+.ask-case__actions {
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline: -$spacing-05 0;
+
+  @include breakpoint(md) {
+    margin-inline: auto -#{$spacing-03};
+  }
+}
+
+@include breakpoint(md) {
+  .ask__main--case .ask-turn {
+    scroll-margin-top: calc(#{$header} + var(--case-bar, 0px) + #{$spacing-05});
+  }
+}
+
+// The indicators the investigation names, in the rail under the model: each its type, then
+// its value in the code face, as IBM Security's data decorators read.
+.ask-iocs {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-03;
+  padding-bottom: $spacing-05;
+  border-bottom: 1px solid $border-subtle-01;
+}
+
+.ask-iocs__head {
+  display: flex;
+  gap: $spacing-03;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2rem;
+
+  .cds--btn {
+    margin-inline-end: -$spacing-05;
+  }
+}
+
+.ask-iocs__title {
+  @include type.type-style('heading-compact-01');
+
+  display: inline-flex;
+  gap: $spacing-03;
+  align-items: baseline;
+  margin: 0;
+}
+
+.ask-iocs__count {
+  @include type.type-style('label-01');
+
+  color: $text-secondary;
+  font-variant-numeric: tabular-nums;
+}
+
+.ask-iocs__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-ioc {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: $spacing-03;
+  align-items: baseline;
+  padding-block: $spacing-02;
+}
+
+.ask-ioc__type {
+  @include type.type-style('label-01');
+
+  color: $text-secondary;
+}
+
+.ask-ioc__value {
+  @include type.type-style('code-01');
+
+  color: $text-primary;
+  overflow-wrap: break-word;
+  background: none;
+}
+
+a.ask-ioc__value {
+  display: inline-flex;
+  gap: $spacing-02;
+  align-items: center;
+  justify-self: start;
+  color: $link-primary;
+  text-decoration: none;
+
+  svg {
+    flex: none;
+    fill: currentColor;
+  }
+
+  &:hover {
+    color: $link-primary-hover;
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 1px;
+  }
+}
+
+.ask-iocs__empty {
+  @include type.type-style('helper-text-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+// ── Before the first question ──
+// The page an investigation starts from: what it answers from, the playbooks it covers by
+// specialist, each a row with its count and a bar of its share, and the questions to start
+// one with.
+.ask-start {
+  display: flex;
+  flex-direction: column;
+  padding-top: $spacing-03;
+}
+
+.ask-start__title {
+  @include type.type-style('heading-04');
+
+  margin: 0;
+}
+
+.ask-start__lede {
+  @include type.type-style('body-01');
+
+  margin: $spacing-04 0 0;
+  color: $text-secondary;
+}
+
+.ask-start__label {
+  @include type.type-style('heading-compact-01');
+
+  margin: $spacing-07 0 $spacing-03;
+}
+
+.ask-cover {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: $spacing-07;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @include breakpoint-down(md) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ask-cover__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: $spacing-03 $spacing-04;
+  align-items: baseline;
+  padding: $spacing-04 $spacing-03;
+  color: $text-primary;
+  text-decoration: none;
+  border-bottom: 1px solid $border-subtle-01;
+
+  &:hover {
+    background: $layer-hover-01;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: -2px;
+  }
+}
+
+.ask-cover__name {
+  @include type.type-style('body-compact-01');
+}
+
+.ask-cover__n {
+  @include type.type-style('body-compact-01');
+
+  color: $text-secondary;
+  font-variant-numeric: tabular-nums;
+}
+
+// Its share of the largest specialist's playbooks: an amount, so one hue, thin.
+.ask-cover__bar {
+  display: block;
+  grid-column: 1 / -1;
+  width: calc(var(--share, 0) * 100%);
+  height: 0.25rem;
+  background: $interactive;
+  border-radius: 2px;
+}
+
+// ── Before the first question ──
+// The assistant's first message, and the questions to start from as Carbon AI Chat sets its
+// starters: rounded, outlined, one under another, as wide as their words.
+.ask-welcome {
+  padding-top: $spacing-03;
+}
+
+.ask-start__others {
+  display: inline-flex;
+  gap: $spacing-02;
+  align-items: center;
+  margin-top: $spacing-04;
+}
+
+.ask-starters {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-03;
+  align-items: flex-start;
+  margin: $spacing-03 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-starter {
+  @include type.type-style('body-01');
+
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: $spacing-02 $spacing-04;
+  align-items: center;
+  max-width: 100%;
+  padding: $spacing-03 $spacing-05;
+  color: $text-primary;
+  text-align: start;
+  background: transparent;
+  border: 1px solid $border-strong-01;
+  border-radius: $chat-radius;
+  cursor: pointer;
+
+  &:hover {
+    background: $layer-hover-01;
+    border-color: $border-interactive;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 1px;
+  }
+}
+
+.ask-starter__outcome {
+  @include type.type-style('helper-text-01');
+
+  display: inline-flex;
+  gap: $spacing-02;
+  align-items: center;
+  color: $text-secondary;
+}
+
+// Sample alerts: each its name, and its first field as the alert has it, in code, so the
+// row reads as a record from a console rather than a question.
+.ask-start__hint {
+  @include type.type-style('body-compact-01');
+
+  margin: 0 0 $spacing-04;
+  color: $text-secondary;
+}
+
+.ask-alerts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: $spacing-03;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-alert {
+  display: grid;
+  gap: $spacing-02;
+  width: 100%;
+  height: 100%;
+  padding: $spacing-04 $spacing-05;
+  color: $text-primary;
+  text-align: start;
+  background: $layer-01;
+  border: 1px solid $border-subtle-01;
+  border-inline-start: 3px solid $support-warning;
+  border-radius: 0 $chat-radius $chat-radius 0;
+  cursor: pointer;
+
+  &:hover {
+    background: $layer-hover-01;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 1px;
+  }
+}
+
+.ask-alert__name {
+  @include type.type-style('body-compact-01');
+
+  font-weight: 600;
+}
+
+.ask-alert__peek {
+  @include type.type-style('code-01');
+
+  overflow: hidden;
+  color: $text-secondary;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: none;
+}
+
+// An alert in the conversation, as pasted, under what's asked of it.
+.ask-msg__bubble--alert {
+  display: grid;
+  gap: $spacing-02;
+  min-width: 0;
+}
+
+.ask-msg__ask {
+  @include type.type-style('body-compact-01');
+
+  margin: 0;
+  font-weight: 600;
+}
+
+.ask-msg__alert {
+  @include type.type-style('code-01');
+
+  max-height: 16rem;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+// Said before a question, so the wait for a model starting up isn't the first the visitor
+// hears of it.
+.ask-welcome__note {
+  @include type.type-style('helper-text-01');
+
+  margin: $spacing-03 0 0;
+  color: $text-secondary;
+}
+
+// What the checks decided, in the colour of the decision: let through, stopped, nothing to
+// answer from, or asked back. The icons' check and cross are drawn in the page's colour.
+.ask-tone--pass > svg {
+  color: $support-success;
+}
+
+.ask-tone--stop > svg {
+  color: $support-error;
+}
+
+.ask-tone--warn > svg {
+  color: $support-warning;
+}
+
+.ask-tone--ask > svg {
+  color: #be95ff; // purple 40
+}
+
+.ask-tone--failed > svg {
+  color: $support-error;
+}
+
+.ask-tone--running > svg,
+.ask-tone--none > svg,
+.ask-tone--waiting > svg,
+.ask-tone--skipped > svg {
+  color: $icon-secondary;
+}
+
+[class*='ask-tone--'] > svg path[data-icon-path='inner-path'] {
+  fill: $icon-inverse;
+  opacity: 1;
+}
+
+// ── A question and its answer ──
+// As Carbon AI Chat lays out a conversation: the analyst's words in a rounded bubble on the
+// right under "You", the assistant's beside its mark under its name, with no bubble.
+.try-log.ask-log {
+  gap: 0;
+}
+
+.ask-turn {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-06;
+  padding-block: $spacing-06;
+  scroll-margin-top: calc(#{$header} + #{$spacing-05});
+
+  &:first-child {
+    padding-top: $spacing-03;
+  }
+}
+
+.ask-msg--you {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-02;
+  align-items: flex-end;
+}
+
+.ask-msg__label {
+  @include type.type-style('label-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+.ask-msg__time {
+  margin-inline-start: $spacing-03;
+}
+
+.ask-msg__bubble {
+  @include type.type-style('body-01');
+
+  max-width: 85%;
+  margin: 0;
+  padding: $spacing-03 $spacing-05;
+  font-weight: 400;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: $layer-02;
+  border-radius: $chat-radius;
+}
+
+.ask-msg--ai {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: $spacing-03;
+  align-items: start;
+}
+
+.ask-msg__avatar {
+  display: block;
+  margin-top: 0.25rem;
+}
+
+.ask-msg__body {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-04;
+  min-width: 0;
+}
+
+// The name on the avatar's line, the AI label at the far end of it.
+.ask-msg__head {
+  display: flex;
+  gap: $spacing-03;
+  align-items: center;
+  min-height: 2rem;
+  margin-bottom: -$spacing-03;
+}
+
+.ask-turn__reply:empty {
+  display: none;
+}
+
+// A link-weight button: what it opens is a panel, not a page.
+.ask-link {
+  @include type.type-style('body-compact-01');
+
+  display: inline-flex;
+  gap: $spacing-02;
+  align-items: center;
+  padding: 0;
+  color: $link-primary;
+  vertical-align: bottom;
+  background: none;
+  border: 0;
+  cursor: pointer;
+
+  &:hover {
+    color: $link-primary-hover;
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 2px;
+  }
+}
+
+// What's running, or what the checks decided, how long they took, and How it ran beside it.
+.ask-status {
+  @include type.type-style('body-compact-01');
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-02 $spacing-04;
+  align-items: center;
+  min-height: 1.5rem;
+  color: $text-secondary;
+}
+
+.ask-status__icon {
+  flex: none;
+}
+
+.ask-tone--running .ask-status__icon {
+  animation: ask-turn 1.6s linear infinite;
+}
+
+@keyframes ask-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+// The whole run's time, with a timer: how quick it was is half the point.
+.ask-status__time {
+  display: inline-flex;
+  gap: $spacing-02;
+  align-items: center;
+  color: $text-primary;
+  font-weight: 600;
+
+  svg {
+    fill: $icon-secondary;
+  }
+}
+
+.ask-status__text {
+  color: $text-primary;
+}
+
+.ask-status__by {
+  margin-inline-start: $spacing-03;
+  color: $text-secondary;
+}
+
+.ask-reply {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-06;
+
+  .try-starting {
+    padding: $spacing-04 0;
+  }
+}
+
+.ask-answer {
+  @include type.type-style('body-01');
+
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+// What to ask next, under the answer's actions: quick replies, smaller than the starters,
+// with a line on what wrote them.
+.ask-next {
+  margin-top: $spacing-05;
+}
+
+.ask-next__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 $spacing-04;
+  align-items: baseline;
+}
+
+.ask-next__title {
+  @include type.type-style('label-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+.ask-next__by {
+  @include type.type-style('helper-text-01');
+
+  margin: 0;
+  color: $text-helper;
+}
+
+.ask-next__list {
+  margin-top: $spacing-03;
+}
+
+.ask-starter.ask-next__q {
+  @include type.type-style('body-compact-01');
+
+  padding: $spacing-03 $spacing-05;
+}
+
+// Listen and Copy, under the sources.
+.ask-reply__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-03 $spacing-05;
+  align-items: center;
+  margin-inline-start: -$spacing-05;
+}
+
+// Listen, first in the row, says what it's doing on a line under the row, so the buttons
+// never move: preparing, which sentence it's on, or why it can't. Listen and Stop are one
+// width for the same reason.
+.ask-listen {
+  display: contents;
+
+  .cds--btn {
+    justify-content: space-between;
+    min-inline-size: 6rem;
+  }
+}
+
+.ask-listen__status {
+  @include type.type-style('label-01');
+
+  display: flex;
+  flex-basis: 100%;
+  gap: $spacing-03;
+  align-items: flex-start;
+  order: 1;
+  // In line with the answer's text, not the ghost buttons' edge.
+  padding-inline-start: $spacing-05;
+  color: $text-secondary;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.ask-listen__status--error {
+  color: $text-primary;
+
+  svg {
+    flex: none;
+    fill: $support-warning;
+  }
+}
+
+.ask-listen[data-state='playing'] .cds--btn,
+.ask-listen[data-state='loading'] .cds--btn {
+  color: $text-primary;
+}
+
+// The sentence being read, marked in place. Stronger than a citation's hover, so the two
+// never read as the same thing.
+::highlight(ask-spoken) {
+  color: $text-on-color;
+  background-color: rgba(69, 137, 255, 0.4);
+}
+
+// Beside the composer, in the row under it: one setting, as quiet as the note it sits by.
+.ask-read-aloud {
+  .cds--toggle__label-text,
+  .cds--toggle__text {
+    @include type.type-style('label-01');
+
+    color: $text-secondary;
+  }
+}
+
+// ── How certain the model is of an answer ──
+// Ten cells for the adapter's ten steps, lit in one hue: it's an amount, not a state. Under
+// even odds the line says what to do, with the warning icon, so colour never says it alone.
+.ask-sure {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-02 $spacing-03;
+  align-items: center;
+}
+
+.ask-sure__meter {
+  display: inline-grid;
+  flex: none;
+  grid-template-columns: repeat(10, 0.375rem);
+  gap: 2px;
+}
+
+.ask-sure__cell {
+  height: 0.75rem;
+  background: $layer-accent-01;
+  border-radius: 1px;
+}
+
+.ask-sure__cell--on {
+  background: $interactive;
+}
+
+.ask-sure__text {
+  @include type.type-style('body-compact-01');
+
+  display: inline-flex;
+  gap: $spacing-02;
+  align-items: flex-start;
+  margin: 0;
+  color: $text-secondary;
+
+  strong {
+    color: $text-primary;
+    font-weight: 600;
+  }
+}
+
+.ask-sure__warn {
+  flex: none;
+  margin-top: 1px;
+  fill: $support-warning;
+}
+
+.ask-sure__about {
+  .cds--toggletip-button {
+    display: inline-flex;
+    color: $icon-secondary;
+
+    svg {
+      fill: $icon-secondary;
+    }
+  }
+
+  .cds--toggletip-content p {
+    @include type.type-style('body-compact-01');
+
+    margin: 0;
+  }
+}
+
+// Each sentence checked against the passages: one line under the certainty, and the
+// sentences the passages don't fully support underlined in the answer, so the line and the
+// underline say it together and the colour never says it alone.
+.ask-check {
+  display: flex;
+  gap: $spacing-02 $spacing-03;
+  align-items: flex-start;
+  min-height: 1.5rem;
+  margin: 0;
+
+  // Read with the certainty above it, as one pair of lines about the answer.
+  .ask-sure + & {
+    margin-top: -$spacing-05;
+  }
+}
+
+.ask-check--running.cds--inline-loading {
+  min-height: 1.5rem;
+
+  .cds--inline-loading__text {
+    @include type.type-style('body-compact-01');
+
+    color: $text-secondary;
+  }
+}
+
+.ask-check__text {
+  @include type.type-style('body-compact-01');
+
+  display: inline-flex;
+  min-width: 0;
+  gap: $spacing-02;
+  align-items: flex-start;
+  margin: 0;
+  color: $text-secondary;
+
+  strong {
+    color: $text-primary;
+    font-weight: 600;
+  }
+}
+
+.ask-check__icon {
+  flex: none;
+  margin-top: 1px;
+  fill: $support-success;
+
+  .ask-check--flagged & {
+    fill: $support-warning;
+  }
+}
+
+.ask-check__why {
+  @include type.type-style('body-compact-01');
+
+  display: grid;
+  gap: $spacing-04;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  q {
+    display: block;
+    margin-bottom: $spacing-02;
+    font-weight: 600;
+  }
+}
+
+.ask-unsure {
+  text-decoration: underline wavy $support-warning;
+  text-decoration-skip-ink: none;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+}
+
+// ── What to do with an answer, from the playbook it leans on ──
+// Its steps to tick, its pitfalls and its queries, as tabs, so the answer stays short. The
+// playbook is named in the heading, and it opens.
+.ask-work {
+  margin-top: $spacing-03;
+}
+
+.ask-work__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-02 $spacing-04;
+  align-items: baseline;
+}
+
+.ask-work__title {
+  @include type.type-style('heading-compact-01');
+
+  margin: 0;
+}
+
+.ask-work__book {
+  color: $link-primary;
+  text-decoration: none;
+
+  &:hover {
+    color: $link-primary-hover;
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 1px;
+  }
+}
+
+.ask-work__others {
+  @include type.type-style('helper-text-01');
+
+  flex-basis: 100%;
+  margin: 0;
+  color: $text-secondary;
+}
+
+.ask-work__switch {
+  padding: 0;
+  color: $link-primary;
+  font: inherit;
+  text-align: start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+
+  &:hover {
+    color: $link-primary-hover;
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 1px;
+  }
+}
+
+.ask-work .cds--tabs {
+  margin-top: $spacing-03;
+}
+
+.ask-work__tabpanel.cds--tab-content {
+  padding: $spacing-05 0 0;
+}
+
+.ask-work__panel {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-05;
+  max-width: 44rem;
+}
+
+.ask-work__more.cds--btn {
+  align-self: flex-start;
+  margin-top: -$spacing-03;
+  margin-inline-start: -$spacing-05;
+}
+
+.ask-work__note {
+  @include type.type-style('helper-text-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+// The next steps: one line each, numbered, as rows an analyst scans. A row with more to it
+// opens under itself, as Carbon's accordion does, with the detail in a quieter colour.
+.ask-nsteps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid $border-subtle-01;
+}
+
+.ask-nstep {
+  border-bottom: 1px solid $border-subtle-01;
+}
+
+.ask-nstep__head {
+  @include type.type-style('body-compact-01');
+
+  display: flex;
+  gap: $spacing-04;
+  align-items: flex-start;
+  width: 100%;
+  padding: $spacing-04 $spacing-03;
+  color: $text-primary;
+  text-align: start;
+  background: none;
+  border: 0;
+}
+
+button.ask-nstep__head {
+  cursor: pointer;
+
+  &:hover {
+    background: $layer-hover-01;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: -2px;
+  }
+}
+
+.ask-nstep__n {
+  flex: none;
+  min-width: 1rem;
+  color: $text-secondary;
+  font-variant-numeric: tabular-nums;
+}
+
+.ask-nstep__lead {
+  flex: 1;
+}
+
+.ask-nstep__chevron {
+  flex: none;
+  margin-top: 1px;
+  fill: $icon-secondary;
+  transition: transform $duration-fast-02 motion(standard, productive);
+
+  .ask-nstep--open & {
+    transform: rotate(180deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.ask-nstep__body {
+  @include type.type-style('body-compact-01');
+
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-03;
+  padding: 0 $spacing-03 $spacing-05 calc(#{$spacing-03} + 1rem + #{$spacing-04});
+  color: $text-secondary;
+
+  p,
+  li {
+    @include type.type-style('body-compact-01');
+
+    margin: 0;
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-02;
+    margin: 0;
+    padding-inline-start: $spacing-05;
+    list-style: disc;
+  }
+
+  strong {
+    color: $text-primary;
+    font-weight: 600;
+  }
+}
+
+.ask-work__all {
+  @include type.type-style('body-compact-01');
+
+  align-self: flex-start;
+  color: $link-primary;
+  text-decoration: none;
+
+  &:hover {
+    color: $link-primary-hover;
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 1px;
+  }
+}
+
+.ask-pitfalls {
+  @include type.type-style('body-compact-01');
+
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-04;
+  margin: 0;
+  padding-inline-start: $spacing-06;
+  list-style: disc;
+
+  strong {
+    font-weight: 600;
+  }
+}
+
+.ask-query__in {
+  @include type.type-style('helper-text-01');
+
+  color: $text-secondary;
+}
+
+// ── The passages an answer cites ──
+// A card per playbook: its name, then the cited sections, each the number the answer cites it
+// by, opening the passage.
+.ask-sources {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-03;
+}
+
+.ask-sources__title {
+  @include type.type-style('label-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+.ask-sources__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: $spacing-03;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-source {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-03;
+  padding: $spacing-04;
+  background: $layer-01;
+}
+
+.ask-source__title {
+  @include type.type-style('body-compact-01');
+
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ask-source__low {
+  @include type.type-style('label-01');
+
+  margin-top: -$spacing-02;
+  color: $support-warning;
+}
+
+.ask-source__passages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-02 $spacing-05;
+}
+
+.ask-source__passage {
+  @include type.type-style('label-01');
+
+  display: inline-flex;
+  gap: $spacing-02;
+  align-items: baseline;
+  padding: 0;
+  color: $link-primary;
+  text-align: start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+
+  &:hover {
+    color: $link-primary-hover;
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 2px;
+  }
+}
+
+.ask-source__n {
+  font-weight: 600;
+}
+
+// How a question ran: wide enough for the map's calls in a row, beside the conversation.
+.evidence.evidence--wide {
+  width: min(80rem, 100vw);
+
+  .evidence__body {
+    gap: $spacing-07;
+  }
+
+  // On a phone the list says the same, in a column that fits.
+  @include breakpoint-down(md) {
+    .try-flow {
+      display: none;
+    }
+  }
+}
+
+.evidence__foot.evidence__foot--one {
+  grid-template-columns: 1fr;
+}
+
+// ── The run map in a row ──
+// Each call's name on up to two lines, what it does on two beneath it, and its time under
+// that, so nine calls fit across a laptop screen. Narrower than the map, its frame scrolls
+// sideways rather than the page.
+.try-flow--row {
+  .try-flow__frame {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .try-flow__step {
+    justify-content: flex-start;
+    gap: $spacing-02;
+    padding: $spacing-03 $spacing-04;
+  }
+
+  .try-flow__foot {
+    flex-direction: column;
+    gap: 2px;
+    align-items: flex-start;
+  }
+
+  // The search, as wide as two calls, keeps its time beside its note.
+  .try-flow__step--wide .try-flow__foot {
+    flex-direction: row;
+    gap: $spacing-03;
+    align-items: baseline;
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .try-flow__title,
+  .try-flow__note {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+.ask-query__from {
+  @include type.type-style('helper-text-01');
+
+  display: inline-flex;
+  padding: 0;
+  color: $link-primary;
+  text-align: start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+
+  &:hover {
+    color: $link-primary-hover;
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 1px;
+  }
+}
+
+.ask-query {
+  margin: 0;
+
+  .md-query {
+    margin: 0;
+  }
+
+  figcaption {
+    padding-top: $spacing-03;
+  }
+}
+
+// The passage number after a cited sentence opens that passage.
+.ask-cite {
+  min-width: 1rem;
+  padding: 0 0.125rem;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  background: none;
+  border: 0;
+  border-radius: 2px;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 1px;
+  }
+}
+
+
+
+
+// The passages a search step found, each opening in the drawer.
+.ask-found {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-found__doc {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0 $spacing-03;
+  width: 100%;
+  padding: $spacing-03 $spacing-03;
+  color: $text-primary;
+  text-align: start;
+  background: none;
+  border: 0;
+  border-radius: hub.$demo-radius-field;
+  cursor: pointer;
+
+  &:hover {
+    background: $layer-hover-01;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: -2px;
+  }
+}
+
+.ask-found__n {
+  @include type.type-style('heading-compact-01');
+
+  grid-row: 1 / span 2;
+  color: $text-secondary;
+  text-align: end;
+}
+
+.ask-found__title {
+  @include type.type-style('body-compact-01');
+
+  color: $link-primary;
+}
+
+.ask-found__section {
+  @include type.type-style('helper-text-01');
+
+  color: $text-secondary;
+}
+
+
+// ── Decorated values ──
+// IBM Security's data decorator, without its score: the value's type in a gray cell, the
+// value in Plex Mono beside it. A technique or a CVE links out; the rest is for reading.
+.decorator {
+  display: inline-flex;
+  max-width: 100%;
+  margin: 0 0.0625rem;
+  vertical-align: baseline;
+  line-height: 1.25rem;
+  border: 1px solid $border-subtle-01;
+}
+
+.decorator__type {
+  @include type.type-style('label-01');
+
+  flex: none;
+  padding: 0 $spacing-02;
+  line-height: inherit;
+  color: $text-secondary;
+  background: $layer-accent-01;
+}
+
+.decorator__value {
+  @include type.type-style('code-01');
+
+  min-width: 0;
+  padding: 0 $spacing-02;
+  line-height: inherit;
+  color: $text-primary;
+  overflow-wrap: anywhere;
+}
+
+.decorator--link {
+  text-decoration: none;
+
+  .decorator__value {
+    color: $link-primary;
+  }
+
+  &:hover {
+    border-color: $border-interactive;
+
+    .decorator__value {
+      text-decoration: underline;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 1px;
+  }
+}
+
+// A value with no type an analyst would look up: code, in the decorator's cell.
+.ask-answer code,
+.evidence__cited code,
+.md :not(pre) > code {
+  @include type.type-style('code-01');
+
+  padding: 0 $spacing-02;
+  line-height: 1.25rem;
+  background: $layer-accent-01;
+  overflow-wrap: anywhere;
+}
+
+
+// ── The evidence panel ──
+// IBM Security's side panel: from the right edge under the header, its title fixed at the
+// top and its actions at the foot, the body scrolling between them. It slides in, the one
+// motion the page makes on its own, because a click asked for it.
+.evidence {
+  position: fixed;
+  inset-block: $header 0;
+  inset-inline-end: 0;
+  z-index: 6000;
+  display: flex;
+  flex-direction: column;
+  width: min(34rem, 100vw);
+  color: $text-primary;
+  background: $layer-01;
+  border-inline-start: 1px solid $border-subtle-01;
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.5);
+  animation: evidence-in $duration-moderate-02 motion(entrance, productive);
+}
+
+@keyframes evidence-in {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+.evidence__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: $spacing-04;
+  align-items: start;
+  padding: $spacing-05 0 $spacing-05 $spacing-05;
+  border-bottom: 1px solid $border-subtle-01;
+}
+
+.evidence__where {
+  @include type.type-style('label-01');
+
+  margin: 0 0 $spacing-02;
+  color: $text-secondary;
+}
+
+.evidence__title {
+  @include type.type-style('heading-03');
+
+  margin: 0;
+}
+
+.evidence__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: $spacing-06;
+  padding: $spacing-05;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.evidence__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-02;
+
+  .cds--tag {
+    margin: 0;
+  }
+}
+
+.evidence__note {
+  @include type.type-style('helper-text-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+.evidence__cited,
+.evidence__section,
+.evidence__sources {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-03;
+
+  > h3 {
+    @include type.type-style('heading-compact-01');
+
+    margin: 0;
+  }
+}
+
+.evidence__section,
+.evidence__sources {
+  padding-top: $spacing-05;
+  border-top: 1px solid $border-subtle-01;
+}
+
+// A cited sentence can be a whole flattened query; the section below has it laid out.
+.evidence__cited blockquote {
+  @include type.type-style('body-compact-01');
+
+  display: -webkit-box;
+  margin: 0;
+  padding-inline-start: $spacing-04;
+  overflow: hidden;
+  border-inline-start: 2px solid $border-interactive;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.evidence__sources ol {
+  @include type.type-style('helper-text-01');
+
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-03;
+  margin: 0;
+  padding-inline-start: $spacing-06;
+  list-style: decimal;
+  color: $text-secondary;
+
+  a {
+    color: $link-primary;
+    overflow-wrap: anywhere;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    svg {
+      margin-inline-start: $spacing-02;
+      vertical-align: -1px;
+      fill: currentColor;
+    }
+  }
+}
+
+// Carbon's button set: the two actions split the panel's width.
+.evidence__foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+
+  .cds--btn {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+// ── A playbook's Markdown ──
+// Set for reading: a measure under 80 characters, headings a step under the page's title,
+// the cited sources as small numbers after the claim.
+.md {
+  color: $text-primary;
+
+  > :first-child {
+    margin-top: 0;
+  }
+
+  p,
+  ul,
+  ol,
+  blockquote,
+  table {
+    margin: 0 0 $spacing-05;
+  }
+
+  ul,
+  ol {
+    padding-inline-start: $spacing-06;
+  }
+
+  ul {
+    list-style: disc;
+  }
+
+  ol {
+    list-style: decimal;
+  }
+
+  li + li {
+    margin-top: $spacing-03;
+  }
+
+  li > ul,
+  li > ol {
+    margin: $spacing-03 0 0;
+  }
+
+  a {
+    color: $link-primary;
+  }
+
+  blockquote {
+    padding-inline-start: $spacing-05;
+    color: $text-secondary;
+    border-inline-start: 2px solid $border-strong-01;
+  }
+
+  table {
+    @include type.type-style('body-compact-01');
+
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: $spacing-03 $spacing-04;
+    text-align: start;
+    vertical-align: top;
+    border-bottom: 1px solid $border-subtle-01;
+  }
+
+  th {
+    font-weight: 600;
+  }
+}
+
+.md__h2 {
+  @include type.type-style('heading-03');
+
+  margin: $spacing-08 0 $spacing-05;
+  color: $text-primary;
+}
+
+.md__h3 {
+  @include type.type-style('heading-02');
+
+  margin: $spacing-07 0 $spacing-04;
+  color: $text-primary;
+}
+
+.md--panel {
+  @include type.type-style('body-01');
+
+  .md__h2 {
+    @include type.type-style('heading-02');
+
+    margin-top: $spacing-06;
+  }
+
+  .md__h3 {
+    @include type.type-style('heading-compact-02');
+
+    margin-top: $spacing-05;
+  }
+}
+
+.md-cite {
+  @include type.type-style('label-01');
+
+  margin-inline-start: 0.0625rem;
+  line-height: 0;
+
+  a {
+    padding-inline: 0.0625rem;
+    color: $link-primary;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+
+// A detection query, the one thing on a playbook an analyst takes away: an inset block named
+// by its language, wrapped rather than scrolled, with copy one click away.
+.md-query {
+  margin: 0 0 $spacing-05;
+  background: $background;
+  border: 1px solid $border-subtle-01;
+
+  .cds--snippet {
+    max-width: none;
+    background: $background;
+  }
+
+  .cds--snippet--multi .cds--snippet-container pre {
+    padding-inline-end: $spacing-09;
+  }
+}
+
+.md-query__lang {
+  @include type.type-style('label-01');
+
+  display: block;
+  padding: $spacing-03 $spacing-05 0;
+  color: $text-secondary;
+}
+
+
+// ── Playbooks ──
+.playbooks__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $spacing-07;
+  align-items: start;
+
+  @include breakpoint(lg) {
+    grid-template-columns: 14rem minmax(0, 1fr);
+  }
+}
+
+.playbooks__facets {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-07;
+
+  @include breakpoint(lg) {
+    position: sticky;
+    top: calc(#{$header} + #{$spacing-06});
+  }
+}
+
+.playbooks__main {
+  min-width: 0;
+}
+
+.facet-list__option {
+  align-items: center;
+}
+
+.facet-list__legend {
+  @include type.type-style('heading-compact-01');
+
+  margin-bottom: $spacing-04;
+}
+
+// A row's title is its link; the sections it covers run under it on one line. A long title
+// wraps, so the rows take room above and below rather than Carbon's fixed height.
+.playbooks .cds--data-table td {
+  padding-block: $spacing-04;
+}
+
+.index__cell {
+  width: 60%;
+  max-width: 0;
+}
+
+.index__link {
+  @include type.type-style('body-compact-01');
+
+  display: block;
+  font-weight: 600;
+  color: $text-primary;
+  text-decoration: none;
+
+  &:hover {
+    color: $link-primary;
+    text-decoration: underline;
+  }
+}
+
+.index__sections {
+  @include type.type-style('helper-text-01');
+
+  display: block;
+  margin-top: $spacing-01;
+  overflow: hidden;
+  color: $text-secondary;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.index__agent,
+.index__updated {
+  white-space: nowrap;
+}
+
+// A phone keeps the playbook and its confidence.
+@include breakpoint-down(md) {
+  .playbooks th:nth-child(2),
+  .playbooks td:nth-child(2),
+  .playbooks th:nth-child(4),
+  .playbooks td:nth-child(4) {
+    display: none;
+  }
+
+  .index__cell {
+    width: auto;
+  }
+}
+
+// ── One playbook ──
+.playbook__trail {
+  margin-bottom: $spacing-05;
+}
+
+.playbook__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $spacing-07;
+  align-items: start;
+
+  // The sheet is as wide as its measure; the facts take what's left.
+  @include breakpoint(lg) {
+    grid-template-columns: minmax(0, 50rem) minmax(16rem, 24rem);
+  }
+}
+
+.playbook__main {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-06;
+  min-width: 0;
+  padding: $spacing-07 $spacing-07 $spacing-09;
+  background: $layer-01;
+  border: 1px solid $border-subtle-01;
+
+  > * {
+    max-width: 44rem;
+  }
+
+  .cds--inline-notification {
+    max-width: 44rem;
+    margin: 0;
+  }
+
+  @include breakpoint-down(md) {
+    padding: $spacing-05 $spacing-05 $spacing-07;
+  }
+}
+
+.playbook__title {
+  @include type.type-style('productive-heading-04');
+
+  margin: 0;
+}
+
+.playbook__facts {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-07;
+
+  @include breakpoint(lg) {
+    position: sticky;
+    top: calc(#{$header} + #{$spacing-06});
+    max-height: calc(100vh - #{$header} - #{$spacing-09});
+    overflow-y: auto;
+  }
+}
+
+.playbook__sources {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-04;
+
+  h2 {
+    @include type.type-style('heading-compact-01');
+
+    margin: 0;
+  }
+
+  ol {
+    @include type.type-style('helper-text-01');
+
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-03;
+    margin: 0;
+    padding-inline-start: $spacing-06;
+    list-style: decimal;
+    color: $text-secondary;
+  }
+
+  a {
+    color: $link-primary;
+    overflow-wrap: anywhere;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    svg {
+      margin-inline-start: $spacing-02;
+      vertical-align: -1px;
+      fill: currentColor;
+    }
+  }
+}
+
+
+// ── Footer ──
+.app-foot {
+  padding: $spacing-05 $spacing-07;
+  color: $text-secondary;
+  border-top: 1px solid $border-subtle-01;
+
+  // Carbon sets a paragraph's type itself, so the size goes on each.
+  p {
+    @include type.type-style('helper-text-01');
+
+    max-width: 64rem;
+    margin: 0 0 $spacing-02;
+  }
+
+  a {
+    color: $link-primary;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  @include breakpoint-down(md) {
+    padding-inline: $spacing-05;
+  }
+}

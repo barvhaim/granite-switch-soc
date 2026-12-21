@@ -1,0 +1,778 @@
+@use '@carbon/react/scss/spacing' as *;
+@use '@carbon/react/scss/type';
+@use '@carbon/react/scss/theme' as *;
+@use '@carbon/react/scss/breakpoint' as *;
+
+// The SOC views, on the look index.scss sets for the conversation (ported as is from
+// granite-switch-for-security): the queue and the adapters as its playbooks table, an alert
+// as one of its exchanges, the workbench as its filters and a panel. Only what those pages
+// add is here, on the same Carbon tokens.
+
+$header: 3rem;
+$chat-radius: 0.5rem;
+
+// The tones the conversation gives a check, for the findings: red for what to act on, the
+// support warning yellow for what can't be told, green for a clean one.
+$tone-stop: $support-error;
+$tone-warn: $support-warning;
+$tone-pass: $support-success;
+
+// ── Tables, as the playbooks' ──
+.queue .cds--data-table td,
+.soc-adapters .cds--data-table td {
+  padding-block: $spacing-04;
+}
+
+.queue__wide {
+  @include breakpoint-down(md) {
+    display: none;
+  }
+}
+
+.queue__entity code {
+  @include type.type-style('code-01');
+
+  color: $text-secondary;
+  background: none;
+}
+
+.queue__quiet {
+  color: $text-secondary;
+}
+
+.queue__failed {
+  color: $text-error;
+}
+
+.queue__triage {
+  white-space: nowrap;
+
+  .cds--inline-loading {
+    min-height: 1.5rem;
+  }
+}
+
+.queue__outcome {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: $spacing-02;
+  align-items: center;
+
+  .cds--tag {
+    margin: 0;
+  }
+}
+
+.soc-adapters__groups {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-07;
+}
+
+.soc-adapters__name {
+  width: 22%;
+  max-width: none;
+
+  code.index__sections {
+    @include type.type-style('code-01');
+
+    background: none;
+  }
+}
+
+.soc-adapters__task,
+.soc-adapters__used {
+  @include type.type-style('body-compact-01');
+
+  color: $text-secondary;
+}
+
+.soc-adapters__task {
+  color: $text-primary;
+}
+
+// ── An alert, as an exchange ──
+// The alert sits where the analyst's question does, but it's the evidence, not a line typed,
+// so it spans the column on the left rather than sitting in a bubble on the right.
+.ask-msg--alert {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-02;
+
+  .ask-msg__bubble {
+    max-width: none;
+    white-space: normal;
+  }
+}
+
+.soc-evidence {
+  gap: $spacing-04;
+  padding: $spacing-05;
+  background: $layer-01;
+  border: 1px solid $border-subtle-01;
+
+  .ask-msg__ask {
+    @include type.type-style('body-01');
+  }
+}
+
+.soc-evidence__part {
+  display: grid;
+  gap: $spacing-03;
+}
+
+.soc-evidence__label {
+  @include type.type-style('heading-compact-01');
+
+  margin: 0;
+}
+
+.soc-evidence__text {
+  @include type.type-style('body-01');
+
+  margin: 0;
+}
+
+.soc-evidence .ask-msg__alert {
+  padding: $spacing-04;
+  background: $field-01;
+}
+
+.soc-evidence__prose {
+  font-family: inherit;
+}
+
+// The alert's entities and asset, label then value, as the indicators beside a conversation.
+.soc-facts {
+  display: grid;
+  gap: $spacing-02;
+  margin: 0;
+}
+
+.soc-facts__row {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: $spacing-04;
+
+  dt {
+    @include type.type-style('label-01');
+
+    padding-top: 0.125rem;
+    color: $text-secondary;
+  }
+
+  dd {
+    @include type.type-style('body-compact-01');
+
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  code {
+    @include type.type-style('code-01');
+
+    background: none;
+  }
+}
+
+.soc-convo {
+  display: grid;
+  gap: $spacing-03;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.soc-convo__line {
+  @include type.type-style('body-compact-01');
+
+  display: grid;
+  gap: $spacing-01;
+  max-width: 85%;
+  margin-inline-start: auto;
+  padding: $spacing-03 $spacing-04;
+  background: $layer-02;
+  border-radius: $chat-radius;
+}
+
+.soc-convo__line--them {
+  margin-inline: 0 auto;
+  background: $layer-accent-01;
+}
+
+.soc-convo__who {
+  @include type.type-style('label-01');
+
+  color: $text-secondary;
+}
+
+// A report's sentences that name a technique, marked as the answer marks a cited sentence.
+.soc-report p {
+  margin: 0 0 $spacing-04;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.soc-mention {
+  color: $text-primary;
+  background: $highlight;
+  box-decoration-break: clone;
+}
+
+.soc-mention__ids {
+  @include type.type-style('code-01');
+
+  margin-inline-start: $spacing-02;
+  color: $link-primary;
+}
+
+.soc-raw {
+  summary {
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+  }
+
+  &[open] summary {
+    margin-bottom: $spacing-03;
+  }
+}
+
+// ── Before the first run ──
+.soc-start {
+  display: grid;
+  gap: $spacing-03;
+
+  .ask-start__label {
+    margin-top: $spacing-03;
+  }
+}
+
+.soc-start__actions {
+  margin-block: $spacing-03;
+}
+
+.soc-start__more {
+  .cds--accordion__content {
+    display: grid;
+    gap: $spacing-05;
+    padding-inline-end: $spacing-05;
+  }
+}
+
+.soc-start__note {
+  @include type.type-style('body-compact-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+.soc-toggles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: $spacing-05;
+}
+
+// ── The triage's reply ──
+.soc-section__title {
+  @include type.type-style('heading-compact-01');
+
+  margin: 0 0 $spacing-03;
+}
+
+// Decision's two answers: what this is and what to do, each a large word over its odds.
+.soc-decision {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+
+  @include breakpoint(md) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  &.soc-decision--one {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  gap: 1px;
+  background: $border-subtle-01;
+  border: 1px solid $border-subtle-01;
+}
+
+.soc-decision__item {
+  padding: $spacing-05;
+  background: $layer-01;
+}
+
+.soc-decision__label {
+  @include type.type-style('label-01');
+
+  margin: 0 0 $spacing-02;
+  color: $text-secondary;
+}
+
+.soc-decision__value {
+  @include type.type-style('heading-04');
+
+  margin: 0;
+}
+
+// An action is a sentence, so it reads at a sentence's size beside the verdict's one word.
+.soc-decision__value--action {
+  @include type.type-style('heading-03');
+}
+
+.soc-decision__item.ask-tone--stop .soc-decision__value {
+  color: $tone-stop;
+}
+
+.soc-decision__item.ask-tone--warn .soc-decision__value {
+  color: $tone-warn;
+}
+
+.soc-decision__item.ask-tone--pass .soc-decision__value {
+  color: $tone-pass;
+}
+
+.soc-decision__odds {
+  @include type.type-style('helper-text-01');
+
+  margin: $spacing-02 0 0;
+  color: $text-secondary;
+}
+
+.soc-decision__more {
+  grid-column: 1 / -1;
+  padding: $spacing-03 $spacing-05;
+  background: $layer-01;
+}
+
+// The checks' findings, a row each: what the check is, then what it found.
+.soc-findings__list {
+  display: grid;
+  margin: 0;
+  border-top: 1px solid $border-subtle-01;
+}
+
+.soc-findings__row {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: $spacing-04;
+  padding-block: $spacing-04;
+  border-bottom: 1px solid $border-subtle-01;
+
+  dt {
+    @include type.type-style('label-01');
+
+    padding-top: 0.125rem;
+    color: $text-secondary;
+  }
+
+  dd {
+    @include type.type-style('body-compact-01');
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-02 $spacing-04;
+    align-items: baseline;
+    margin: 0;
+    min-width: 0;
+  }
+
+  &.ask-tone--stop dd {
+    color: $tone-stop;
+    font-weight: 600;
+  }
+
+  @include breakpoint-down(md) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-02;
+  }
+}
+
+.soc-findings__note {
+  color: $text-secondary;
+}
+
+.soc-note {
+  display: grid;
+  gap: $spacing-04;
+
+  .soc-section__title {
+    margin: 0;
+  }
+
+  .ask-reply__actions {
+    margin-top: -$spacing-03;
+  }
+}
+
+.soc-note__first {
+  color: $text-secondary;
+}
+
+.soc-work {
+  margin: 0;
+}
+
+// The conversation's link-weight button, as a link to another view.
+a.ask-link {
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+// ── Findings' pieces ──
+.soc-odds {
+  @include type.type-style('label-01');
+
+  display: grid;
+  grid-template-columns: auto minmax(4rem, 10rem) 2.75rem;
+  gap: $spacing-04;
+  align-items: center;
+  justify-content: start;
+  color: $text-secondary;
+}
+
+.soc-odds__label {
+  min-width: 5rem;
+}
+
+.soc-odds__track {
+  display: block;
+  height: 0.25rem;
+  overflow: hidden;
+  background: $layer-accent-01;
+}
+
+.soc-odds__fill {
+  display: block;
+  height: 100%;
+  background: $icon-secondary;
+}
+
+.soc-odds__value {
+  color: $text-primary;
+  text-align: end;
+}
+
+.soc-odds--stop .soc-odds__fill {
+  background: $tone-stop;
+}
+
+.soc-odds--warn .soc-odds__fill {
+  background: $tone-warn;
+}
+
+.soc-odds--pass .soc-odds__fill {
+  background: $tone-pass;
+}
+
+.soc-odds--accent .soc-odds__fill {
+  background: $interactive;
+}
+
+.soc-odds-set {
+  display: grid;
+  gap: $spacing-02;
+}
+
+.soc-dist {
+  display: grid;
+  gap: $spacing-03;
+  margin: $spacing-03 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.soc-dist__row {
+  display: grid;
+  gap: $spacing-02;
+
+  .soc-odds {
+    grid-template-columns: minmax(4rem, 14rem) 2.75rem;
+  }
+
+  .soc-odds__label {
+    display: none;
+  }
+}
+
+.soc-dist__option {
+  @include type.type-style('body-compact-01');
+
+  color: $text-secondary;
+}
+
+.soc-dist__row--chosen .soc-dist__option {
+  color: $text-primary;
+  font-weight: 600;
+}
+
+// A technique or a weakness, as the indicators open one: its id in the code face, its name.
+.soc-ref {
+  @include type.type-style('body-compact-01');
+
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 $spacing-03;
+  align-items: baseline;
+  color: $link-primary;
+  text-decoration: none;
+
+  &:hover .soc-ref__name {
+    text-decoration: underline;
+  }
+
+  svg {
+    align-self: center;
+    fill: currentColor;
+  }
+}
+
+.soc-ref__id {
+  @include type.type-style('code-02');
+
+  color: $text-primary;
+  background: none;
+}
+
+.soc-refs {
+  display: grid;
+  gap: $spacing-02;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.soc-cvss {
+  display: grid;
+  gap: $spacing-03;
+}
+
+.soc-cvss__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-02 $spacing-04;
+  align-items: baseline;
+  margin: 0;
+}
+
+.soc-cvss__score {
+  @include type.type-style('heading-03');
+}
+
+.soc-sev--critical {
+  color: $tone-stop;
+}
+
+.soc-sev--high {
+  color: $support-caution-major;
+}
+
+.soc-sev--medium {
+  color: $tone-warn;
+}
+
+.soc-cvss__sev {
+  @include type.type-style('body-compact-01');
+
+  font-weight: 600;
+}
+
+.soc-cvss__vector {
+  @include type.type-style('code-01');
+
+  color: $text-secondary;
+  overflow-wrap: anywhere;
+  background: none;
+}
+
+.soc-cvss__metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: $spacing-03 $spacing-05;
+  margin: 0;
+
+  dt {
+    @include type.type-style('label-01');
+
+    color: $text-secondary;
+  }
+
+  dd {
+    @include type.type-style('body-compact-01');
+
+    margin: 0;
+  }
+}
+
+// What a call was sent and what it answered.
+.soc-trace {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-02 $spacing-04;
+  align-items: center;
+  margin-top: $spacing-03;
+}
+
+.soc-trace__meta {
+  @include type.type-style('helper-text-01');
+
+  color: $text-helper;
+}
+
+.soc-trace__body {
+  display: grid;
+  flex-basis: 100%;
+  gap: $spacing-03;
+  min-width: 0;
+}
+
+.soc-trace__head {
+  @include type.type-style('label-01');
+
+  display: flex;
+  gap: $spacing-04;
+  align-items: center;
+  justify-content: space-between;
+  color: $text-secondary;
+}
+
+.soc-code {
+  @include type.type-style('code-01');
+
+  max-height: 20rem;
+  margin: 0;
+  padding: $spacing-04;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: $field-01;
+}
+
+.soc-deep {
+  @include type.type-style('body-compact-01');
+
+  min-height: 6rem;
+  margin-block: $spacing-05;
+  white-space: pre-wrap;
+}
+
+.soc-deep__result {
+  display: flex;
+  gap: $spacing-04;
+  align-items: baseline;
+  margin: 0;
+}
+
+// ── The workbench ──
+.soc-bench__main {
+  padding-bottom: $spacing-09;
+
+  .page-head {
+    margin-inline: 0;
+  }
+}
+
+.soc-bench__tools .facet-list__legend {
+  margin: 0 0 $spacing-04;
+}
+
+// A workbench call that ran two adapters at once: an adapter call's colour.
+.ask-speed__part--together {
+  background: #338ced;
+}
+
+.soc-bench__tools ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-inline-start: 1px solid $border-subtle-01;
+}
+
+.soc-bench__tool {
+  display: grid;
+  gap: $spacing-01;
+  padding: $spacing-03 $spacing-05;
+  color: $text-secondary;
+  text-decoration: none;
+  border-inline-start: 3px solid transparent;
+  margin-inline-start: -2px;
+
+  &:hover {
+    color: $text-primary;
+    background: $layer-hover-01;
+  }
+
+  &[aria-current='page'] {
+    color: $text-primary;
+    background: $layer-selected-01;
+    border-inline-start-color: $border-interactive;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: -2px;
+  }
+}
+
+.soc-bench__tool-name {
+  @include type.type-style('body-compact-01');
+}
+
+.soc-bench__tool-by {
+  @include type.type-style('helper-text-01');
+
+  color: $text-helper;
+}
+
+.soc-bench__panel {
+  display: grid;
+  gap: $spacing-05;
+  max-width: 48rem;
+}
+
+.soc-bench__title {
+  @include type.type-style('heading-03');
+
+  margin: 0;
+}
+
+.soc-bench__blurb {
+  @include type.type-style('body-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+.soc-bench__form {
+  display: grid;
+  gap: $spacing-05;
+}
+
+.soc-bench__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-03;
+}
+
+.soc-bench__reply {
+  margin-top: $spacing-05;
+}
+
+.soc-bench__steps {
+  margin-top: $spacing-03;
+}
+
+.soc-bench__report {
+  padding: $spacing-05;
+  background: $layer-01;
+}

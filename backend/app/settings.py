@@ -45,6 +45,7 @@ class Settings(BaseSettings):
 
     static_dir: Path = ROOT / "frontend" / "dist"
     github_url: str = ""
+    hub_url: str = "https://huggingface.co/spaces/ibm-granite/switch-adapters-hub"
     build_sha: str = "dev"
 
     @property
