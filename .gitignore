@@ -10,3 +10,6 @@ node_modules/
 frontend/dist/
 index/
 .DS_Store
+# Generated training data and adapter weights stay out of git
+adapters/*/data/
+*.safetensors

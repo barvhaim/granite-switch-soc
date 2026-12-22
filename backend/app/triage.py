@@ -24,7 +24,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from app import soc
+from app import observables, soc
 from app.switch import EndpointError, Switch, UnknownAdapterError
 
 logger = logging.getLogger(__name__)
@@ -36,6 +36,10 @@ STEPS: dict[str, dict[str, Any]] = {
     "injection": {
         "title": "Prompt injection in the alert data",
         "adapters": ["tool_output_injection"],
+    },
+    "observables": {
+        "title": "Observables: which are the attacker's",
+        "adapters": ["ioc_extraction"],
     },
     "technique": {"title": "ATT&CK technique of the commands", "adapters": ["mitre_attack_short"]},
     "phishing": {"title": "Guardian: is it phishing?", "adapters": ["guardian-core"]},
@@ -69,6 +73,7 @@ STEPS: dict[str, dict[str, Any]] = {
 PIPELINES: dict[str, list[str]] = {
     "endpoint": [
         "injection",
+        "observables",
         "technique",
         "verdict",
         "action",
@@ -79,6 +84,7 @@ PIPELINES: dict[str, list[str]] = {
     ],
     "email": [
         "injection",
+        "observables",
         "phishing",
         "verdict",
         "action",
@@ -89,6 +95,7 @@ PIPELINES: dict[str, list[str]] = {
     ],
     "chat": [
         "injection",
+        "observables",
         "social",
         "verdict",
         "action",
@@ -98,8 +105,19 @@ PIPELINES: dict[str, list[str]] = {
         "note_facts",
     ],
     "vuln": ["injection", "cvss", "cwe", "action", "policy", "note", "note_check", "note_facts"],
+    "network": [
+        "injection",
+        "observables",
+        "verdict",
+        "action",
+        "policy",
+        "note",
+        "note_check",
+        "note_facts",
+    ],
     "intel": [
         "injection",
+        "observables",
         "techniques",
         "sentences",
         "verdict",
@@ -108,7 +126,16 @@ PIPELINES: dict[str, list[str]] = {
         "note_check",
         "note_facts",
     ],
-    "agent": ["injection", "verdict", "action", "policy", "note", "note_check", "note_facts"],
+    "agent": [
+        "injection",
+        "observables",
+        "verdict",
+        "action",
+        "policy",
+        "note",
+        "note_check",
+        "note_facts",
+    ],
 }
 # Decision and the note are the triage itself; every other step is a check that can be off.
 REQUIRED_STEPS = {"verdict", "action", "note"}
@@ -140,6 +167,14 @@ VERDICTS: dict[str, dict[str, Any]] = {
             ),
             ("suspicious", "Suspicious: needs a closer look before deciding"),
             ("benign", "Legitimate: an ordinary professional conversation"),
+        ],
+    },
+    "network": {
+        "question": "Is this network or sign-in activity an attack?",
+        "options": [
+            ("malicious", "Malicious: an attacker is behind this traffic or sign-in"),
+            ("suspicious", "Suspicious: needs a closer look before deciding"),
+            ("benign", "Benign: expected traffic, an authorized scan or the user's own sign-in"),
         ],
     },
     "intel": {
@@ -187,6 +222,16 @@ ACTIONS: dict[str, dict[str, Any]] = {
             "Warn the employee only",
             "Investigate further before deciding",
             "Close the report as a legitimate conversation",
+        ],
+    },
+    "network": {
+        "question": "What should the analyst do next?",
+        "options": [
+            "Block the attacker's addresses and domains at the perimeter, revoke the affected "
+            "account's sessions and escalate to incident response",
+            "Block the attacker's addresses and domains at the perimeter only",
+            "Investigate further before deciding",
+            "Close the alert as a false positive",
         ],
     },
     "vuln": {
@@ -258,24 +303,27 @@ def yes_no(value: object) -> str:
     return "yes" if value else "no"
 
 
-def evidence(alert: dict) -> str:
-    """The alert as the tools returned it: the text an attacker may have written."""
+def evidence(alert: dict, context: bool = False) -> str:
+    """The alert as the tools returned it: the text an attacker may have written. With
+    context, also the organization's own records on it (the asset, approved changes), which
+    IOC Extraction needs to tell an approved scanner or the company's address from an
+    attacker's."""
     kind = alert["kind"]
     if kind == "agent":
         return alert.get("tool", {}).get("output", "")
+    keys = ["id", "title", "rule", "summary", "entity"]
+    if context:
+        keys += ["asset", "approvals"]
     body: dict[str, Any] = {
         k: alert[k]
         for k in (
-            "id",
-            "title",
-            "rule",
-            "summary",
-            "entity",
+            *keys,
             "commands",
             "email",
             "conversation",
             "cve",
             "report",
+            "events",
             "raw",
         )
         if k in alert
@@ -316,6 +364,9 @@ def describe(alert: dict) -> str:
         lines.append(
             f"Report: {alert['report'].get('title', '')}\n{alert['report'].get('text', '')}"
         )
+    elif kind == "network" and alert.get("events"):
+        lines.append("Events:")
+        lines += [f"{i}. {e}" for i, e in enumerate(alert["events"], start=1)]
     elif kind == "agent" and alert.get("tool"):
         t = alert["tool"]
         lines.append(f"The agent was asked: {t.get('request', '')}")
@@ -337,6 +388,24 @@ def finding_lines(findings: dict[str, Any]) -> list[str]:
             )
         else:
             out.append("Tool Output Injection: no instructions to the assistant in the alert data.")
+    if (f := findings.get("observables")) is not None:
+        obs = f["observables"]
+        if f["method"] == "adapter":
+            bad = [o["value"] for o in obs if o["ioc"] is True]
+            ok = [o["value"] for o in obs if o["ioc"] is False]
+            out.append(
+                "Observables: the attacker's: "
+                + (", ".join(bad[:12]) or "none")
+                + "; legitimate or the organization's: "
+                + (", ".join(ok[:12]) or "none")
+                + "."
+            )
+        elif obs:
+            out.append(
+                "Observables in the alert (not classified): "
+                + ", ".join(o["value"] for o in obs[:12])
+                + "."
+            )
     if (f := findings.get("technique")) is not None:
         t = f["technique"]
         out.append(
@@ -391,11 +460,16 @@ def scenario(alert: dict, action: str, verdict: str | None) -> str:
 def compact(findings: dict) -> dict:
     """Findings without their traces, for the note's prompt and its fact check."""
     drop = {"trace", "correction_trace", "reasoning", "criteria", "policy", "scenario", "choices"}
+    drop |= {"iocs", "other", "undecided"}
     out = {}
     for name, value in findings.items():
         if isinstance(value, dict):
             out[name] = {k: v for k, v in value.items() if k not in drop}
     return out
+
+
+def untraced(finding: dict | None) -> dict | None:
+    return {k: v for k, v in finding.items() if k != "trace"} if finding else None
 
 
 Emit = Callable[[dict[str, Any]], Awaitable[None]]
@@ -420,7 +494,8 @@ async def run(sw: Switch, req: TriageRequest, emit: Emit) -> None:
             finished.add(name)
             await emit({**event, "status": "skipped", "reason": "switched_off"})
             return None
-        missing = [a for a in meta["adapters"][:1] if a not in served]
+        # Observables run without their adapter too: the strings are found either way.
+        missing = [a for a in meta["adapters"][:1] if a not in served and name != "observables"]
         if missing:
             finished.add(name)
             await emit({**event, "status": "skipped", "reason": "not_served"})
@@ -474,7 +549,15 @@ async def run(sw: Switch, req: TriageRequest, emit: Emit) -> None:
         {"tool": tool_name},
     )
 
-    # 2. The kind's own evidence.
+    # 2. The observables, and which of them are the attacker's.
+    if "observables" in plan:
+        await step(
+            "observables",
+            lambda: observables.extract(sw, evidence(alert, context=True)),
+            {"method": "adapter" if observables.ADAPTER in served else "regex"},
+        )
+
+    # 3. The kind's own evidence.
     if kind == "endpoint":
         await step("technique", lambda: soc.attack_from_commands(sw, alert.get("commands") or []))
     elif kind == "email":
@@ -495,7 +578,7 @@ async def run(sw: Switch, req: TriageRequest, emit: Emit) -> None:
         await step("techniques", lambda: soc.report_techniques(sw, text))
         await step("sentences", lambda: soc.report_sentences(sw, text))
 
-    # 3. Decision: the verdict, then the next action, each over everything found so far.
+    # 4. Decision: the verdict, then the next action, each over everything found so far.
     verdict_text = None
     if kind in VERDICTS:
         v = VERDICTS[kind]
@@ -518,12 +601,12 @@ async def run(sw: Switch, req: TriageRequest, emit: Emit) -> None:
         {"question": a["question"], "options": a["options"]},
     )
 
-    # 4. Is that action allowed?
+    # 5. Is that action allowed?
     if "policy" in plan and action:
         sc = scenario(alert, action["choice"]["option"], verdict_text)
         await step("policy", lambda: soc.policy_check(sw, sc, req.policy), {"scenario": sc})
 
-    # 5. The case note, then its checks.
+    # 6. The case note, then its checks.
     facts = {
         "alert": json.loads(evidence(alert)) if kind != "agent" else alert,
         "findings": compact(findings),
@@ -561,6 +644,9 @@ async def run(sw: Switch, req: TriageRequest, emit: Emit) -> None:
             "action": findings.get("action"),
             "policy": findings.get("policy"),
             "injection": findings.get("injection"),
+            "observables": untraced(findings.get("observables")),
+            "technique": untraced(findings.get("technique")),
+            "techniques": untraced(findings.get("techniques")),
             "note": (findings.get("note") or {}).get("note"),
             "note_corrected": (findings.get("note_facts") or {}).get("correction"),
         }

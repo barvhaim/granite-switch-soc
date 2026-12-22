@@ -40,3 +40,18 @@ export const triage = ({ alert, checks, policy, signal, onEvent }) =>
 
 export const deepAttack = ({ commands, signal, onEvent }) =>
   patiently('/api/attack/deep', { commands }, signal, onEvent)
+
+// The SOAR page: sample cases from each SOAR, a run of one, and the recent calls.
+export const getSoarSamples = () => getJson('/api/soar/samples')
+export const getSoarActivity = () => getJson('/api/soar/activity')
+export async function trySoarSample(sample, signal) {
+  const res = await fetch('/api/soar/try', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sample }),
+    signal,
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw Object.assign(new Error(detailOf(data, res.status)), { status: res.status })
+  return data
+}

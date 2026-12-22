@@ -28,6 +28,7 @@ def contract(name: str, rf=OBJ, instruction=None, max_tokens=64) -> Contract:
     )
 
 
+IOC_CONTRACT = contract("ioc_extraction", max_tokens=640)
 CONTRACTS = {
     c.name: c
     for c in [
@@ -99,6 +100,13 @@ class Table:
             "note", "FIN-WS-0142 dumped LSASS. Malicious. Isolate and escalate."
         )
         self.incorrect = overrides.get("incorrect", False)
+        self.iocs = overrides.get(
+            "iocs",
+            {
+                "iocs": [{"type": "ip", "value": "45.153.160.2"}],
+                "other": [{"type": "email", "value": "d.ferreira@corp.example"}],
+            },
+        )
         self.fail = overrides.get("fail", {})  # adapter -> raw reply outside its contract
         self.status = overrides.get("status")  # every request answers this HTTP status
 
@@ -187,6 +195,8 @@ class Table:
             )
         if adapter == "factuality-correction":
             return reply(json.dumps({"correction": "Corrected note."}))
+        if adapter == "ioc_extraction":
+            return reply(json.dumps(self.iocs))
         if adapter is None:
             return reply(self.note)
         raise AssertionError(adapter)

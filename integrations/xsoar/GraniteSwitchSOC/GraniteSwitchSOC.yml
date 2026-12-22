@@ -1,0 +1,128 @@
+commonfields:
+  id: GraniteSwitchSOC
+  version: -1
+name: GraniteSwitchSOC
+display: Granite Switch SOC
+category: Data Enrichment & Threat Intelligence
+description: Triage an incident with Granite Switch adapters on one model. Returns a verdict, the incident's observables marked as the attacker's or not, and a response plan whose containment is marked auto or needs approval.
+configuration:
+- name: url
+  display: Portal URL
+  type: 0
+  required: true
+  defaultvalue: https://soc.example.com
+- name: credentials
+  display: ""
+  displaypassword: SOAR API key
+  type: 9
+  required: false
+  hiddenusername: true
+- name: insecure
+  display: Trust any certificate (not secure)
+  type: 8
+  required: false
+- name: proxy
+  display: Use system proxy settings
+  type: 8
+  required: false
+script:
+  script: '-'
+  type: python
+  subtype: python3
+  dockerimage: demisto/python3:3.12.13.10116658
+  runonce: false
+  isfetch: false
+  commands:
+  - name: granite-switch-triage
+    description: Triage the current incident, or the JSON case in `case`, through its pipeline of Granite Switch adapters.
+    arguments:
+    - name: case
+      description: A case as JSON. Leave empty to send the current incident.
+    - name: source
+      description: How to read `case`.
+      auto: PREDEFINED
+      predefined:
+      - xsoar
+      - thehive
+      - splunk_soar
+      - generic
+    outputs:
+    - contextPath: GraniteSwitch.Triage.case_id
+      type: String
+      description: The case's id as the portal read it.
+    - contextPath: GraniteSwitch.Triage.kind
+      type: String
+      description: The pipeline it ran (endpoint, email, chat, vuln, intel, network, agent).
+    - contextPath: GraniteSwitch.Triage.verdict.key
+      type: String
+      description: malicious, suspicious or benign.
+    - contextPath: GraniteSwitch.Triage.verdict.probability
+      type: Number
+      description: Decision's probability for the verdict.
+    - contextPath: GraniteSwitch.Triage.next_action.label
+      type: String
+      description: The next action Decision chose.
+    - contextPath: GraniteSwitch.Triage.policy.complies
+      type: String
+      description: Yes, No or Ambiguous, from Policy Guardrails.
+    - contextPath: GraniteSwitch.Triage.injection.detected
+      type: Boolean
+      description: Whether the incident's data tries to instruct the model.
+    - contextPath: GraniteSwitch.Triage.iocs
+      type: Unknown
+      description: The observables IOC Extraction marked as the attacker's.
+    - contextPath: GraniteSwitch.Triage.block.ip
+      type: Unknown
+      description: IPs the block_indicators action names, the attacker's by IOC Extraction.
+    - contextPath: GraniteSwitch.Triage.block.url
+      type: Unknown
+      description: URLs to block.
+    - contextPath: GraniteSwitch.Triage.block.domain
+      type: Unknown
+      description: Domains to block.
+    - contextPath: GraniteSwitch.Triage.block.email
+      type: Unknown
+      description: Sender addresses to block.
+    - contextPath: GraniteSwitch.Triage.block.md5
+      type: Unknown
+      description: MD5 hashes to block.
+    - contextPath: GraniteSwitch.Triage.block.sha256
+      type: Unknown
+      description: SHA-256 hashes to block.
+    - contextPath: GraniteSwitch.Triage.block.all
+      type: Unknown
+      description: Every indicator to block; empty when there is nothing, or no adapter decided.
+    - contextPath: GraniteSwitch.Triage.observables.items
+      type: Unknown
+      description: Every observable, with ioc true, false or null (not decided).
+    - contextPath: GraniteSwitch.Triage.response.automation
+      type: String
+      description: auto when every action may run on its own, else needs_approval.
+    - contextPath: GraniteSwitch.Triage.response.actions
+      type: Unknown
+      description: The response plan, each action with its target, automation and reasons.
+    - contextPath: GraniteSwitch.Triage.tags
+      type: Unknown
+      description: Tags for the incident.
+    - contextPath: GraniteSwitch.Triage.note
+      type: String
+      description: The case note, checked by Requirement Check and Factuality Detection.
+  - name: granite-switch-observables
+    description: Mark which observables in a text are the attacker's.
+    arguments:
+    - name: text
+      required: true
+      description: An email, a log excerpt or a report.
+    outputs:
+    - contextPath: GraniteSwitch.Observable.type
+      type: String
+      description: ip, domain, url, email or hash.
+    - contextPath: GraniteSwitch.Observable.value
+      type: String
+      description: The observable, refanged.
+    - contextPath: GraniteSwitch.Observable.ioc
+      type: Boolean
+      description: True for the attacker's, false for not, empty when not decided.
+fromversion: 6.10.0
+tests:
+- No tests

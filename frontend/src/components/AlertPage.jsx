@@ -26,6 +26,7 @@ import AlertEvidence from './AlertEvidence'
 import { TriagePanel } from './TriageTrace'
 import TriagePlaybook from './TriagePlaybook'
 import { Technique, findingRows } from './Findings'
+import { ObservableList, ResponsePlan } from './Response'
 
 // One alert, top to bottom: the triage's steps in one row, lit as each runs; what it decided,
 // with anything to act on first; the case note; then the alert as it came in, to check the
@@ -65,12 +66,13 @@ function OddsAbout() {
 // What the triage decided, in one card: the verdict and the next action, what to act on
 // before either (text in the alert written for the assistant, an action the policy doesn't
 // allow), and the evidence the checks gave Decision.
-function Verdict({ steps, kind, ai, onOdds }) {
+function Verdict({ steps, kind, ai, result, onOdds }) {
   const out = (id) => steps.find((s) => s.id === id && s.state?.status === 'completed')?.state.output
   const verdict = out('verdict')
   const action = out('action')
   const injection = out('injection')
   const policy = out('policy')
+  const found = out('observables')
   const flags = [
     injection?.injected && {
       tone: 'stop',
@@ -85,7 +87,7 @@ function Verdict({ steps, kind, ai, onOdds }) {
       },
   ].filter(Boolean)
   // A clean injection check is the playbook's tick; the action is the answer itself.
-  const rows = findingRows(steps, kind).filter((r) => r.id !== 'action' && r.id !== 'injection')
+  const rows = findingRows(steps, kind).filter((r) => !['action', 'injection', 'observables'].includes(r.id))
   // The evidence waits for Decision, so the card doesn't grow from its foot up mid-run.
   if (!verdict && !action && !flags.length) return null
   return (
@@ -140,6 +142,8 @@ function Verdict({ steps, kind, ai, onOdds }) {
           ))}
         </dl>
       )}
+      {(verdict || action) && <ObservableList result={found} />}
+      {result?.response && <ResponsePlan actions={result.response.actions} />}
       {(verdict || action) && (
         <button type="button" className="ask-link soc-verdict__more" aria-haspopup="dialog" onClick={onOdds}>
           See the odds of every option
@@ -583,6 +587,7 @@ export default function AlertPage({ id }) {
               <Verdict
                 steps={steps}
                 kind={alert.kind}
+                result={run.result}
                 ai={run.result && explainRun(run, steps, { modelRepo: config.model_repo, onShow: () => openRun() })}
                 onOdds={() => openRun('verdict')}
               />

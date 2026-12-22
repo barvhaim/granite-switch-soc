@@ -1,0 +1,210 @@
+{
+    "appid": "5b0b6f2e-7a43-4c39-9d1e-3f7f5c2a9b61",
+    "name": "Granite Switch SOC",
+    "description": "Triage a container with Granite Switch adapters on one model: a verdict, the attacker's observables, and a response plan whose containment is marked auto or needs approval.",
+    "type": "information",
+    "product_vendor": "IBM",
+    "product_name": "Granite Switch SOC",
+    "product_version_regex": ".*",
+    "publisher": "Granite Switch SOC",
+    "package_name": "phantom_graniteswitchsoc",
+    "main_module": "graniteswitchsoc_connector.py",
+    "app_version": "1.0.0",
+    "min_phantom_version": "6.3.0",
+    "python_version": "3",
+    "license": "Apache-2.0",
+    "fips_compliant": false,
+    "pip39_dependencies": {
+        "wheel": []
+    },
+    "configuration": {
+        "base_url": {
+            "description": "The portal's URL",
+            "data_type": "string",
+            "required": true,
+            "order": 0
+        },
+        "api_key": {
+            "description": "The portal's SOAR_API_KEY",
+            "data_type": "password",
+            "required": false,
+            "order": 1
+        },
+        "verify_server_cert": {
+            "description": "Verify the portal's TLS certificate",
+            "data_type": "boolean",
+            "default": true,
+            "required": false,
+            "order": 2
+        }
+    },
+    "actions": [
+        {
+            "action": "test connectivity",
+            "identifier": "test_connectivity",
+            "description": "Check the portal answers",
+            "type": "test",
+            "read_only": true,
+            "parameters": {},
+            "output": [],
+            "versions": "EQ(*)"
+        },
+        {
+            "action": "triage container",
+            "identifier": "triage_container",
+            "description": "Send the container and its artifacts through the portal's triage",
+            "type": "investigate",
+            "read_only": true,
+            "parameters": {
+                "container_id": {
+                    "description": "The container to triage; the current one when empty",
+                    "data_type": "numeric",
+                    "required": false,
+                    "order": 0
+                }
+            },
+            "output": [
+                {
+                    "data_path": "action_result.status",
+                    "data_type": "string",
+                    "column_name": "Status",
+                    "column_order": 0
+                },
+                {
+                    "data_path": "action_result.data.*.case_id",
+                    "data_type": "string",
+                    "column_name": "Case Id",
+                    "column_order": 1
+                },
+                {
+                    "data_path": "action_result.data.*.kind",
+                    "data_type": "string",
+                    "column_name": "Kind",
+                    "column_order": 2
+                },
+                {
+                    "data_path": "action_result.data.*.verdict.key",
+                    "data_type": "string",
+                    "column_name": "Key",
+                    "column_order": 3
+                },
+                {
+                    "data_path": "action_result.data.*.verdict.probability",
+                    "data_type": "numeric",
+                    "column_name": "Probability",
+                    "column_order": 4
+                },
+                {
+                    "data_path": "action_result.data.*.next_action.label",
+                    "data_type": "string"
+                },
+                {
+                    "data_path": "action_result.data.*.policy.complies",
+                    "data_type": "string"
+                },
+                {
+                    "data_path": "action_result.data.*.injection.detected",
+                    "data_type": "boolean"
+                },
+                {
+                    "data_path": "action_result.data.*.response.automation",
+                    "data_type": "string"
+                },
+                {
+                    "data_path": "action_result.data.*.response.actions.*.type",
+                    "data_type": "string"
+                },
+                {
+                    "data_path": "action_result.data.*.response.actions.*.text",
+                    "data_type": "string",
+                    "column_name": "Action",
+                    "column_order": 5
+                },
+                {
+                    "data_path": "action_result.data.*.response.actions.*.automation",
+                    "data_type": "string"
+                },
+                {
+                    "data_path": "action_result.data.*.observables.items.*.value",
+                    "data_type": "string"
+                },
+                {
+                    "data_path": "action_result.data.*.observables.items.*.ioc",
+                    "data_type": "boolean"
+                },
+                {
+                    "data_path": "action_result.data.*.note",
+                    "data_type": "string"
+                },
+                {
+                    "data_path": "action_result.summary.verdict",
+                    "data_type": "string"
+                },
+                {
+                    "data_path": "action_result.summary.automation",
+                    "data_type": "string"
+                },
+                {
+                    "data_path": "action_result.summary.iocs",
+                    "data_type": "numeric"
+                },
+                {
+                    "data_path": "action_result.message",
+                    "data_type": "string"
+                }
+            ],
+            "render": {
+                "type": "table",
+                "width": 12,
+                "height": 5,
+                "title": "Granite Switch triage"
+            },
+            "versions": "EQ(*)"
+        },
+        {
+            "action": "extract observables",
+            "identifier": "extract_observables",
+            "description": "Mark which observables in a text are the attacker's",
+            "type": "investigate",
+            "read_only": true,
+            "parameters": {
+                "text": {
+                    "description": "An email, a log excerpt or a report",
+                    "data_type": "string",
+                    "required": true,
+                    "primary": true,
+                    "order": 0
+                }
+            },
+            "output": [
+                {
+                    "data_path": "action_result.data.*.observables.*.value",
+                    "data_type": "string",
+                    "contains": [
+                        "ip",
+                        "domain",
+                        "url",
+                        "email",
+                        "hash"
+                    ],
+                    "column_name": "Value",
+                    "column_order": 0
+                },
+                {
+                    "data_path": "action_result.data.*.observables.*.ioc",
+                    "data_type": "boolean",
+                    "column_name": "IOC",
+                    "column_order": 1
+                },
+                {
+                    "data_path": "action_result.status",
+                    "data_type": "string"
+                }
+            ],
+            "render": {
+                "type": "table"
+            },
+            "versions": "EQ(*)"
+        }
+    ]
+}

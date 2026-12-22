@@ -162,6 +162,13 @@ export default function AlertEvidence({ alert, sentences }) {
           </section>
         )}
 
+        {alert.kind === 'network' && (
+          <section className="soc-evidence__part">
+            <h3 className="soc-evidence__label">Events</h3>
+            <pre className="ask-msg__alert">{alert.events.join('\n')}</pre>
+          </section>
+        )}
+
         {alert.kind === 'agent' && (
           <section className="soc-evidence__part">
             <h3 className="soc-evidence__label">What the agent was asked</h3>

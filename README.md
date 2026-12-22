@@ -11,8 +11,8 @@ assistant), built as a console for an analyst working a queue.
 
 ## What's in it
 
-- **Queue**: sample alerts of six kinds (endpoint, reported email, reported conversation,
-  vulnerability, threat intel, AI agent tool output), most severe first. Their times are moved
+- **Queue**: sample alerts of seven kinds (endpoint, reported email, reported conversation,
+  vulnerability, network and sign-in, threat intel, AI agent tool output), most severe first. Their times are moved
   to now when served, keeping the gaps between them. **Triage the queue** runs every alert
   that hasn't been, two at a time, and each row says the step it's on, then the verdict with
   Decision's odds, the flags (planted instructions, an action the policy holds back) and the
@@ -25,6 +25,7 @@ assistant), built as a console for an analyst working a queue.
   | Step | Adapter |
   |---|---|
   | Prompt injection in the alert data (every alert) | `tool_output_injection` |
+  | Which observables are the attacker's (all but vulnerabilities) | `ioc_extraction` (new, see below; regex candidates when it isn't served) |
   | ATT&CK technique of the command lines | `mitre_attack_short` (and `mitre_attack_classification` for the step-by-step version) |
   | Is the reported email phishing? | `guardian-core` with a phishing criterion |
   | Social engineering in a conversation | `social_engineering_chat` |
@@ -51,6 +52,12 @@ assistant), built as a console for an analyst working a queue.
   the two runs side by side (verdict, next action, policy), saying only what they show.
   Decision's odds are the probabilities of its option letters at its one answer token,
   renormalized over the options; the page says so beside them.
+- **SOAR**: the triage as a step in a SOAR playbook. `POST /api/soar/v1/triage` reads a case
+  the way TheHive, Cortex XSOAR, Splunk SOAR or any webhook holds it, and answers with the
+  verdict, the observables marked as the attacker's or not, and a response plan whose actions
+  are each `auto` or `needs_approval`, with the reasons. The page sends sample cases and lists
+  recent calls. Packages for TheHive/Cortex, XSOAR, Splunk SOAR, QRadar SOAR, Shuffle, Tines,
+  n8n and Sentinel are in [`integrations/`](integrations); set `SOAR_API_KEY` to require a key.
 - **Workbench**: each adapter on its own, on anything you paste (`attack_link` on a
   `[[marked]]` phrase included).
 - **Investigate**: the playbook RAG assistant of granite-switch-for-security on this checkpoint:
@@ -106,6 +113,14 @@ ENDPOINT_URL=http://127.0.0.1:8001 MODEL_REPO=barha/granite-switch-4.1-8b-securi
   adapters).
 - `backend/app/triage.py`: the pipelines, the Decision questions and options, and the default
   SOC policy.
+- `backend/app/observables.py`: the observables in a case (refanged, deduplicated), and IOC
+  Extraction's call. `backend/app/soar.py`: each SOAR's case format, the response plan and the
+  rules that hold an action for approval, and the SOAR API.
+- `adapters/ioc_extraction/`: the new adapter, trained on Vela in two rounds. Its synthetic
+  data generator, three hand-labeled sets (one of them the portal's own inputs), scorer and
+  job are there. Its README has the results: on the portal's inputs, IOC F1 0.96 with no false
+  blocks, against 0.74 and 11% false blocks for the same model prompted, and 0.49 and 100% for
+  regex. It isn't on a served checkpoint yet.
 - `backend/app/workflow.py`, `corpus.py`, `index.py`: the playbook assistant, from
   granite-switch-for-security, through Mellea's intrinsics.
 - `backend/app/data/`: the sample alerts, and ATT&CK v15.1 and CWE names

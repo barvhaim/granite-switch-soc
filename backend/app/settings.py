@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     # The sample alert queue. Point it at your own JSON file of alerts in the same shape.
     alerts_file: Path = Path(__file__).resolve().parent / "data" / "alerts.json"
 
+    # A SOAR calling /api/soar/v1 sends it as a bearer token. Unset, that API is as open as
+    # the rest of the portal's.
+    soar_api_key: str = ""
+
     static_dir: Path = ROOT / "frontend" / "dist"
     github_url: str = ""
     hub_url: str = "https://huggingface.co/spaces/ibm-granite/switch-adapters-hub"

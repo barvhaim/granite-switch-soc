@@ -12,7 +12,7 @@ import {
   SkipToContent,
   Theme,
 } from '@carbon/react'
-import { Book, Chat, ListBoxes, LogoGithub, Model, ToolBox } from '@carbon/icons-react'
+import { Book, Chat, DataConnected, ListBoxes, LogoGithub, Model, ToolBox } from '@carbon/icons-react'
 import Adapters from './components/Adapters'
 import AlertPage from './components/AlertPage'
 import Ask from './components/Ask'
@@ -20,6 +20,7 @@ import GraniteCube from './components/GraniteCube'
 import PlaybookPage from './components/PlaybookPage'
 import Playbooks from './components/Playbooks'
 import Queue from './components/Queue'
+import Soar from './components/Soar'
 import Workbench from './components/Workbench'
 import { Link, RouterProvider, useRouter } from './lib/router'
 import { StoreProvider, useStore } from './lib/store'
@@ -37,6 +38,7 @@ function route(path) {
   if (path === '/playbooks' || path === '/playbooks/') return { view: 'playbooks' }
   if (path.startsWith('/playbooks/')) return { view: 'playbook', id: decodeURIComponent(path.slice('/playbooks/'.length)) }
   if (path === '/adapters') return { view: 'adapters' }
+  if (path === '/soar') return { view: 'soar' }
   return { view: 'missing' }
 }
 
@@ -48,6 +50,7 @@ const TITLES = {
   playbooks: 'Playbooks',
   playbook: 'Playbook',
   adapters: 'Adapters',
+  soar: 'SOAR',
   missing: 'Not found',
 }
 
@@ -103,6 +106,7 @@ const NAV = [
   { to: '/investigate', label: 'Investigate', icon: Chat, views: ['ask'] },
   { to: '/workbench', label: 'Workbench', icon: ToolBox, views: ['workbench'] },
   { to: '/playbooks', label: 'Playbooks', icon: Book, views: ['playbooks', 'playbook'] },
+  { to: '/soar', label: 'SOAR', icon: DataConnected, views: ['soar'] },
   { to: '/adapters', label: 'Adapters', icon: Model, views: ['adapters'] },
 ]
 
@@ -200,6 +204,7 @@ function Shell() {
         {current.view === 'playbooks' && <Playbooks config={config} />}
         {current.view === 'playbook' && <PlaybookPage id={current.id} />}
         {current.view === 'adapters' && <Adapters />}
+        {current.view === 'soar' && <Soar />}
         {current.view === 'missing' && (
           <div className="workspace">
             <header className="page-head">

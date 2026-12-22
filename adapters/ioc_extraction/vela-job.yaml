@@ -1,0 +1,46 @@
+# Vela values file for the mlbatch pytorchjob-generator chart. submit.sh fills in the source
+# (a base64 tarball of the .py files and portal.jsonl) and the timestamp; JOB_NAME sets the name.
+# One GPU, ends by itself (job.py sets an alarm), no token: the base model is public. Round 2
+# trains on 6000 rows and serves the run for download at the end (see job.py).
+namespace: __NAMESPACE__
+jobName: &jobName barha-soar-ioc
+queueName: default-queue
+priority: default-priority
+numPods: 1
+numGpusPerPod: 1
+numCpusPerPod: 8
+totalMemoryPerPod: 96Gi
+containerImage: vllm/vllm-openai:v0.34.0
+imagePullPolicy: IfNotPresent
+environmentVariables:
+  - name: JOB_TIMESTAMP
+    value: "unset"
+  - name: USER
+    value: "barha"
+  - name: LOGNAME
+    value: "barha"
+  - name: RESULTS_DIR
+    value: /cos/barha/runs/soar-ioc-extraction
+  - name: PYTHONUNBUFFERED
+    value: "1"
+  - name: HF_HUB_DISABLE_PROGRESS_BARS
+    value: "1"
+  - name: N_TRAIN
+    value: "6000"
+  - name: FETCH_WINDOW
+    value: "2400"
+  - name: JOB_SRC_B64
+    value: "__JOB_SRC_B64__"
+setupCommands:
+  - if ! whoami >/dev/null 2>&1 && [ -w /etc/passwd ]; then echo "barha:x:$(id -u):0:barha:/tmp:/sbin/nologin" >> /etc/passwd; fi
+  - export HOME=/tmp PYTHONUSERBASE=/tmp/.local PATH=/tmp/.local/bin:$PATH HF_HOME=/cos/barha/hf_cache
+  - mkdir -p /tmp/src /cos/barha/hf_cache /cos/barha/runs/soar-ioc-extraction
+  - pip install --no-cache-dir --user "peft==0.19.1"
+  - echo "$JOB_SRC_B64" | base64 -d | tar -xz -C /tmp/src
+  - nvidia-smi || true
+  - python3 -c "import torch, transformers, peft; print('versions', torch.__version__, transformers.__version__, peft.__version__)"
+mainProgram: /tmp/src/job.py
+volumes:
+  - name: cos
+    claimName: __COS_CLAIM__
+    mountPath: /cos

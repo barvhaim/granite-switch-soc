@@ -1401,3 +1401,324 @@ a.ask-link {
     font-size: 0.625rem;
   }
 }
+
+// ── What a SOAR playbook gets: observables and the response plan (Response.jsx) ──
+
+.soc-obs,
+.soc-plan {
+  display: grid;
+  gap: $spacing-03;
+  padding: $spacing-04 $spacing-05;
+  border-top: 1px solid $border-subtle-01;
+}
+
+.soc-plan__title {
+  @include type.type-style('label-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+.soc-obs__note {
+  @include type.type-style('helper-text-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+.soc-obs__groups {
+  display: grid;
+  gap: $spacing-03;
+  margin: 0;
+}
+
+.soc-obs__group {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: $spacing-04;
+
+  dt {
+    @include type.type-style('body-compact-01');
+
+    padding-top: 0.125rem;
+  }
+
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-02;
+    margin: 0;
+    min-width: 0;
+  }
+}
+
+.soc-obs__item {
+  max-width: 100%;
+  margin: 0;
+
+  .cds--tag__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+}
+
+.soc-obs__type {
+  opacity: 0.7;
+}
+
+.soc-plan__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: plan;
+}
+
+.soc-plan__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: $spacing-02 $spacing-04;
+  align-items: center;
+  padding-block: $spacing-03;
+  border-top: 1px solid $border-subtle-01;
+  counter-increment: plan;
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+
+.soc-plan__what {
+  @include type.type-style('body-compact-01');
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-02 $spacing-03;
+  align-items: baseline;
+  min-width: 0;
+
+  &::before {
+    content: counter(plan) '.';
+    color: $text-secondary;
+  }
+}
+
+.soc-plan__target {
+  @include type.type-style('code-01');
+
+  overflow-wrap: anywhere;
+  color: $text-secondary;
+}
+
+.soc-plan__tag {
+  margin: 0;
+}
+
+.soc-plan__why {
+  @include type.type-style('helper-text-01');
+
+  grid-column: 1 / -1;
+  color: $text-secondary;
+}
+
+@include breakpoint-down(md) {
+  .soc-obs__group {
+    grid-template-columns: minmax(0, 1fr);
+    gap: $spacing-02;
+  }
+}
+
+// ── The SOAR page (Soar.jsx) ──
+
+.soc-soar {
+  display: grid;
+  gap: $spacing-07;
+  max-width: 64rem;
+}
+
+.soc-soar__section {
+  display: grid;
+  gap: $spacing-04;
+  min-width: 0;
+}
+
+.soc-soar__samples,
+.soc-soar__calls,
+.soc-soar__integrations {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: $layer-01;
+  border: 1px solid $border-subtle-01;
+}
+
+.soc-soar__sample,
+.soc-soar__call,
+.soc-soar__integrations li {
+  display: grid;
+  gap: $spacing-04;
+  padding: $spacing-05;
+  border-top: 1px solid $border-subtle-01;
+  min-width: 0;
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+
+.soc-soar__sample-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: $spacing-05;
+  align-items: start;
+}
+
+.soc-soar__sample-title {
+  @include type.type-style('heading-compact-01');
+
+  margin: 0;
+}
+
+.soc-soar__sample-about,
+.soc-soar__hint {
+  @include type.type-style('body-compact-01');
+
+  margin: $spacing-02 0 0;
+  color: $text-secondary;
+}
+
+.soc-soar__busy {
+  min-height: 2rem;
+}
+
+.soc-soar__response {
+  display: grid;
+  background: $layer-02;
+  border: 1px solid $border-subtle-01;
+  min-width: 0;
+
+  .soc-raw {
+    padding: $spacing-04 $spacing-05;
+    border-top: 1px solid $border-subtle-01;
+  }
+}
+
+.soc-soar__outcome {
+  @include type.type-style('body-compact-02');
+
+  margin: 0;
+  padding: $spacing-04 $spacing-05;
+
+  strong {
+    font-weight: 600;
+  }
+}
+
+.soc-soar__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-02;
+  margin: 0;
+  padding: $spacing-04 $spacing-05;
+  border-top: 1px solid $border-subtle-01;
+
+  .cds--tag {
+    margin: 0;
+  }
+}
+
+.soc-soar__json {
+  display: grid;
+  gap: $spacing-03;
+  justify-items: start;
+  margin-top: $spacing-03;
+
+  pre {
+    width: 100%;
+    max-height: 24rem;
+    overflow: auto;
+  }
+}
+
+.soc-soar__call {
+  padding: 0;
+}
+
+.soc-soar__call-row {
+  @include type.type-style('body-compact-01');
+
+  display: grid;
+  grid-template-columns: minmax(0, 2.5fr) repeat(3, minmax(0, 1fr)) auto 4rem;
+  gap: $spacing-04;
+  align-items: center;
+  width: 100%;
+  padding: $spacing-04 $spacing-05;
+  color: $text-primary;
+  text-align: start;
+  background: none;
+  border: 0;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: $layer-hover-01;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: -2px;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+
+  .cds--tag {
+    margin: 0;
+  }
+}
+
+.soc-soar__call + .soc-soar__call .soc-soar__call-row {
+  border-top: 0;
+}
+
+.soc-soar__call > .soc-soar__response {
+  margin: 0 $spacing-05 $spacing-05;
+}
+
+.soc-soar__call-case {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.soc-soar__call-title {
+  color: $text-secondary;
+}
+
+.soc-soar__call-time {
+  color: $text-secondary;
+  text-align: end;
+}
+
+.soc-soar__curl {
+  overflow-x: auto;
+  white-space: pre;
+}
+
+@include breakpoint-down(md) {
+  .soc-soar__call-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    > :nth-child(2),
+    > :nth-child(3),
+    > :nth-child(6) {
+      display: none;
+    }
+  }
+
+  .soc-soar__sample-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

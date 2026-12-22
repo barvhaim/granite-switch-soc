@@ -5,6 +5,7 @@
 // Each step in a word or two, to fit under its status.
 export const STEP_LABEL = {
   injection: 'Injection',
+  observables: 'Observables',
   technique: 'Technique',
   phishing: 'Phishing',
   social: 'Social eng.',

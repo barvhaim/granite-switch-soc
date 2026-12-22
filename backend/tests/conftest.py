@@ -24,6 +24,7 @@ def isolated_env(monkeypatch, tmp_path):
         "RETRIEVAL",
         "STATIC_DIR",
         "ALERTS_FILE",
+        "SOAR_API_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("PLAYBOOKS_DIR", str(FIXTURES / "playbooks"))

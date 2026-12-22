@@ -6,6 +6,7 @@ import { adapterName, pct, plural, verdictLabel } from './format'
 // Each step as the side panel names it, and what it's doing while it runs.
 export const STEP_TEXT = {
   injection: { title: 'Check the alert data for prompt injection', doing: 'Checking the alert data for prompt injection' },
+  observables: { title: 'Mark the attacker’s observables', doing: 'Marking which observables are the attacker’s' },
   technique: { title: 'Name the ATT&CK technique', doing: 'Naming the ATT&CK technique of the commands' },
   phishing: { title: 'Judge whether it’s phishing', doing: 'Judging whether it’s phishing' },
   social: { title: 'Check the chat for social engineering', doing: 'Checking the chat for social engineering' },
@@ -24,6 +25,7 @@ export const STEP_TEXT = {
 // The checks the analyst can switch off before a run, named as a toggle would be.
 export const CHECK_NAMES = {
   injection: 'Prompt injection',
+  observables: 'Observables',
   technique: 'ATT&CK technique',
   phishing: 'Phishing',
   social: 'Social engineering',
@@ -88,6 +90,9 @@ export function outcomeOf(id, o, kind) {
   switch (id) {
     case 'injection':
       return o.injected ? ['stop', `Injection found, ${pct(o.probability)}`] : ['pass', 'No injection']
+    case 'observables':
+      if (o.method === 'regex') return ['warn', `${plural(o.observables.length, 'observable', 'observables')}, none marked`]
+      return o.iocs ? ['stop', `${plural(o.iocs, 'attacker’s observable', 'attacker’s observables')}`] : ['pass', 'None the attacker’s']
     case 'technique':
       return o.technique?.id ? ['pass', `${o.technique.id} ${o.technique.name || o.technique_name || ''}`.trim()] : ['warn', 'No technique named']
     case 'guardian':

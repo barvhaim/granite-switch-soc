@@ -58,6 +58,7 @@ export const KIND_LABEL = {
   chat: 'Conversation',
   vuln: 'Vulnerability',
   intel: 'Threat intel',
+  network: 'Network',
   agent: 'AI agent',
 }
 
@@ -105,6 +106,7 @@ export const ENTITY_LABEL = {
   process: 'Process',
   parent: 'Parent',
   mailbox: 'Mailbox',
+  account: 'Account',
   external_contact: 'Contact',
   service: 'Service',
   feed: 'Feed',
@@ -126,6 +128,7 @@ export const ADAPTER_NAMES = {
   sent_gate: 'Sentence Gate',
   sent_link: 'Sentence Link',
   social_engineering_chat: 'Social Engineering Chat',
+  ioc_extraction: 'IOC Extraction',
   'guardian-core': 'Guardian Core',
   'policy-guardrails': 'Policy Guardrails',
   'factuality-detection': 'Factuality Detection',

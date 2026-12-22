@@ -58,6 +58,15 @@ export const SCENARIOS = [
     adapters: ['social_engineering_chat', 'decision'],
   },
   {
+    id: 'ALR-24081',
+    pair: 'ALR-24083',
+    group: 'judgment',
+    title: 'Which addresses to block',
+    watch:
+      'A password spray ends in a VPN sign-in. The events name the attacker’s two addresses, the user’s home ISP, the company’s own VPN gateway and internal hosts. IOC Extraction marks which are the attacker’s, so a SOAR playbook blocks those and nothing else. Its pair is an approved scan, where nothing should be blocked.',
+    adapters: ['ioc_extraction', 'decision', 'policy-guardrails'],
+  },
+  {
     id: 'ALR-24071',
     group: 'judgment',
     title: 'An LSASS dump on a PCI host',

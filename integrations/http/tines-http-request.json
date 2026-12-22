@@ -1,0 +1,16 @@
+{
+  "name": "Triage with Granite Switch",
+  "type": "Agents::HTTPRequestAgent",
+  "options": {
+    "url": "https://soc.example.com/api/soar/v1/triage",
+    "method": "post",
+    "content_type": "json",
+    "headers": {
+      "Authorization": "Bearer <<CREDENTIAL.granite_switch_soc>>"
+    },
+    "payload": {
+      "source": "generic",
+      "case": "<<receive_alert.body>>"
+    }
+  }
+}

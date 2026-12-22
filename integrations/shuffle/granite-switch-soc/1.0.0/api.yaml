@@ -1,0 +1,64 @@
+app_version: 1.0.0
+name: Granite Switch SOC
+description: Triage a case with Granite Switch adapters on one model. Returns a verdict, the observables marked as the attacker's or not, and a response plan whose containment is marked auto or needs approval.
+tags:
+  - Triage
+  - AI
+categories:
+  - Intel
+contact_info:
+  name: Granite Switch SOC
+  url: https://github.com/barvhaim/granite-switch-soc
+authentication:
+  required: true
+  parameters:
+    - name: url
+      description: The portal's URL
+      example: "https://soc.example.com"
+      required: true
+      schema:
+        type: string
+    - name: apikey
+      description: The portal's SOAR_API_KEY (empty when it sets none)
+      example: "********"
+      required: false
+      schema:
+        type: string
+actions:
+  - name: triage_case
+    description: Send a case through its pipeline. Branch on $triage_case.response.automation.
+    parameters:
+      - name: case
+        description: The case as JSON, e.g. $exec from a webhook
+        multiline: true
+        example: '{"title": "Inbound port scan", "description": "..."}'
+        required: true
+        schema:
+          type: string
+      - name: source
+        description: How to read the case
+        options:
+          - generic
+          - thehive
+          - xsoar
+          - splunk_soar
+          - portal
+        required: false
+        schema:
+          type: string
+    returns:
+      schema:
+        type: string
+  - name: extract_observables
+    description: Mark which observables in a text are the attacker's
+    parameters:
+      - name: text
+        description: An email, a log excerpt or a report
+        multiline: true
+        example: "From: billing@corp-example-hr.com ..."
+        required: true
+        schema:
+          type: string
+    returns:
+      schema:
+        type: string

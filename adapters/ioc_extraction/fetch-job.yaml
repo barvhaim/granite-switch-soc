@@ -1,0 +1,37 @@
+# A pod that serves a finished run's files for download. oc exec streams cut large files
+# short, so the run is split into 4 MiB parts with a SHA256SUMS list and served over HTTP on
+# the pod's localhost; fetch it with `oc port-forward` and check every part (see README.md).
+# Ends after 25 minutes and doesn't retry. It books one GPU only to land on a GPU node: CPU
+# nodes can't mount the COS volume (the s3fs cache needs more disk than they have).
+#   helm template -f fetch-job.yaml --set-string "environmentVariables[0].value=<run timestamp>" \
+#     mlbatch/pytorchjob-generator | oc create -n "$VELA_NAMESPACE" -f -
+# after replacing __NAMESPACE__ and __COS_CLAIM__ as submit.sh does.
+namespace: __NAMESPACE__
+jobName: &jobName barha-soar-fetch-gpu
+queueName: default-queue
+priority: default-priority
+numPods: 1
+numGpusPerPod: 1
+numCpusPerPod: 2
+totalMemoryPerPod: 4Gi
+containerImage: vllm/vllm-openai:v0.34.0
+imagePullPolicy: IfNotPresent
+environmentVariables:
+  - name: RUN
+    value: "unset"
+  - name: USER
+    value: "barha"
+  - name: LOGNAME
+    value: "barha"
+setupCommands:
+  - if ! whoami >/dev/null 2>&1 && [ -w /etc/passwd ]; then echo "barha:x:$(id -u):0:barha:/tmp:/sbin/nologin" >> /etc/passwd; fi
+  - export HOME=/tmp
+  - SRC=/cos/barha/runs/soar-ioc-extraction/$RUN && mkdir -p /tmp/out && cd $SRC && tar -cf /tmp/run.tar . && cd /tmp/out && split -b 4M -d -a 3 /tmp/run.tar part. && sha256sum part.* > SHA256SUMS && sha256sum /tmp/run.tar | sed 's| /tmp/run.tar| run.tar|' > RUN.SHA256 && ls | wc -l
+  - echo FETCH_READY
+  - cd /tmp/out && timeout 1500 python3 -m http.server 8000 --bind 127.0.0.1 || true
+mainProgram:
+volumes:
+  - name: cos
+    claimName: __COS_CLAIM__
+    mountPath: /cos
+retryLimit: 0

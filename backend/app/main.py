@@ -30,7 +30,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 from starlette.middleware.gzip import GZipMiddleware
 
-from app import catalog, reference, soc, triage, workflow
+from app import catalog, reference, soar, soc, triage, workflow
 from app import corpus as corpus_module
 from app.index import Retriever, open_retriever
 from app.settings import Settings, get_settings
@@ -276,6 +276,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Granite Switch SOC", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.add_middleware(GZipMiddleware, minimum_size=1000)
+    soar.init(app)
+    app.include_router(soar.router(get_switch))
+    app.include_router(soar.page_router(get_switch))
 
     @app.get("/api/config")
     def config(request: Request, s: SettingsDep) -> dict[str, Any]:
@@ -367,8 +370,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/triage")
     async def run_triage(req: triage.TriageRequest, sw: SwitchDep):
-        """One alert through its pipeline, as JSON lines: each step, then the result."""
-        return workflow.ndjson(lambda emit: triage.run(sw, req, emit), "Triage", triage.explain)
+        """One alert through its pipeline, as JSON lines: each step, then the result, with the
+        response plan a SOAR playbook would get for it."""
+
+        def run(emit):
+            async def with_plan(event: dict) -> None:
+                if event.get("type") == "result":
+                    actions, reasons = soar.plan(req.alert, event)
+                    event = {**event, "response": {"actions": actions, "reasons": reasons}}
+                await emit(event)
+
+            return triage.run(sw, req, with_plan)
+
+        return workflow.ndjson(run, "Triage", triage.explain)
 
     @app.post("/api/attack/deep")
     async def deep_attack(body: CommandsIn, sw: SwitchDep):

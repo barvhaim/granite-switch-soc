@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Tag } from '@carbon/react'
 import { ChevronDown, ChevronRight, Launch } from '@carbon/icons-react'
 import { CopyButton } from './Investigation'
+import { ObservableList } from './Response'
 import { adapterName, attackUrl, cweUrl, pct, plural } from '../lib/format'
 import { shortAction, verdictTone } from '../lib/triage'
 
@@ -161,6 +162,8 @@ export function StepFinding({ id, o, kind, onDeep }) {
           label="Injection"
         />
       )
+    case 'observables':
+      return <ObservableList result={o} />
     case 'technique':
       return (
         <>
