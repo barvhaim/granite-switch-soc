@@ -278,7 +278,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(GZipMiddleware, minimum_size=1000)
     soar.init(app)
     app.include_router(soar.router(get_switch))
-    app.include_router(soar.page_router(get_switch))
 
     @app.get("/api/config")
     def config(request: Request, s: SettingsDep) -> dict[str, Any]:

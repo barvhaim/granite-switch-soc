@@ -29,7 +29,8 @@ import { modelCard, modelLabel } from './lib/format'
 // IBM Security's shell, as granite-switch-for-security has it: Carbon's Gray 100, a header
 // across the top and a rail of the views down the left, the work filling the rest. The queue
 // is the portal's home; an alert opens its triage; Investigate asks the playbooks; the
-// workbench runs one adapter at a time; Adapters lists what the checkpoint has.
+// workbench runs one adapter at a time; SOAR is a mock one acting on each triage; Adapters
+// lists what the checkpoint has.
 function route(path) {
   if (path === '/' || path === '') return { view: 'queue' }
   if (path.startsWith('/alerts/')) return { view: 'alert', id: decodeURIComponent(path.slice('/alerts/'.length)) }
@@ -38,7 +39,8 @@ function route(path) {
   if (path === '/playbooks' || path === '/playbooks/') return { view: 'playbooks' }
   if (path.startsWith('/playbooks/')) return { view: 'playbook', id: decodeURIComponent(path.slice('/playbooks/'.length)) }
   if (path === '/adapters') return { view: 'adapters' }
-  if (path === '/soar') return { view: 'soar' }
+  if (path === '/soar' || path === '/soar/') return { view: 'soar', id: '' }
+  if (path.startsWith('/soar/')) return { view: 'soar', id: decodeURIComponent(path.slice('/soar/'.length)) }
   return { view: 'missing' }
 }
 
@@ -204,7 +206,7 @@ function Shell() {
         {current.view === 'playbooks' && <Playbooks config={config} />}
         {current.view === 'playbook' && <PlaybookPage id={current.id} />}
         {current.view === 'adapters' && <Adapters />}
-        {current.view === 'soar' && <Soar />}
+        {current.view === 'soar' && <Soar id={current.id} />}
         {current.view === 'missing' && (
           <div className="workspace">
             <header className="page-head">

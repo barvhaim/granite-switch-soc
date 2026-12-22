@@ -2,6 +2,7 @@
 @use '@carbon/react/scss/type';
 @use '@carbon/react/scss/theme' as *;
 @use '@carbon/react/scss/breakpoint' as *;
+@use '@carbon/react/scss/colors';
 
 // The SOC views, on the look index.scss sets for the conversation (ported as is from
 // granite-switch-for-security): the queue and the adapters as its playbooks table, an alert
@@ -1529,139 +1530,70 @@ a.ask-link {
   }
 }
 
-// ── The SOAR page (Soar.jsx) ──
+// The plan's head on the alert page, with the way to the case in the SOAR.
+.soc-plan__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-02 $spacing-05;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.soc-plan__open {
+  @include type.type-style('body-compact-01');
+
+  color: $link-primary;
+}
+
+// ── The mock SOAR (Soar.jsx): the cases down the left, the open one beside them ──
+
+$waiting: colors.$purple-40;
 
 .soc-soar {
   display: grid;
-  gap: $spacing-07;
-  max-width: 64rem;
-}
+  gap: $spacing-06;
+  max-width: 80rem;
 
-.soc-soar__section {
-  display: grid;
-  gap: $spacing-04;
-  min-width: 0;
-}
-
-.soc-soar__samples,
-.soc-soar__calls,
-.soc-soar__integrations {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  background: $layer-01;
-  border: 1px solid $border-subtle-01;
-}
-
-.soc-soar__sample,
-.soc-soar__call,
-.soc-soar__integrations li {
-  display: grid;
-  gap: $spacing-04;
-  padding: $spacing-05;
-  border-top: 1px solid $border-subtle-01;
-  min-width: 0;
-
-  &:first-child {
-    border-top: 0;
+  .page-head {
+    margin-bottom: 0;
   }
 }
 
-.soc-soar__sample-head {
+.soar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: 20rem minmax(0, 1fr);
   gap: $spacing-05;
   align-items: start;
 }
 
-.soc-soar__sample-title {
-  @include type.type-style('heading-compact-01');
-
-  margin: 0;
-}
-
-.soc-soar__sample-about,
-.soc-soar__hint {
-  @include type.type-style('body-compact-01');
-
-  margin: $spacing-02 0 0;
-  color: $text-secondary;
-}
-
-.soc-soar__busy {
-  min-height: 2rem;
-}
-
-.soc-soar__response {
-  display: grid;
-  background: $layer-02;
+.soar-list {
+  position: sticky;
+  top: calc(#{$header} + #{$spacing-05});
+  max-height: calc(100vh - #{$header} - #{$spacing-07});
+  overflow-y: auto;
+  background: $layer-01;
   border: 1px solid $border-subtle-01;
-  min-width: 0;
 
-  .soc-raw {
-    padding: $spacing-04 $spacing-05;
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li + li {
     border-top: 1px solid $border-subtle-01;
   }
 }
 
-.soc-soar__outcome {
-  @include type.type-style('body-compact-02');
-
-  margin: 0;
-  padding: $spacing-04 $spacing-05;
-
-  strong {
-    font-weight: 600;
-  }
-}
-
-.soc-soar__tags {
-  display: flex;
-  flex-wrap: wrap;
+.soar-list__item {
+  display: grid;
   gap: $spacing-02;
-  margin: 0;
-  padding: $spacing-04 $spacing-05;
-  border-top: 1px solid $border-subtle-01;
-
-  .cds--tag {
-    margin: 0;
-  }
-}
-
-.soc-soar__json {
-  display: grid;
-  gap: $spacing-03;
-  justify-items: start;
-  margin-top: $spacing-03;
-
-  pre {
-    width: 100%;
-    max-height: 24rem;
-    overflow: auto;
-  }
-}
-
-.soc-soar__call {
-  padding: 0;
-}
-
-.soc-soar__call-row {
-  @include type.type-style('body-compact-01');
-
-  display: grid;
-  grid-template-columns: minmax(0, 2.5fr) repeat(3, minmax(0, 1fr)) auto 4rem;
-  gap: $spacing-04;
-  align-items: center;
-  width: 100%;
   padding: $spacing-04 $spacing-05;
   color: $text-primary;
-  text-align: start;
-  background: none;
-  border: 0;
-  cursor: pointer;
+  text-decoration: none;
+  border-inline-start: 3px solid transparent;
 
-  &:hover:not(:disabled) {
+  &:hover {
     background: $layer-hover-01;
   }
 
@@ -1670,55 +1602,395 @@ a.ask-link {
     outline-offset: -2px;
   }
 
-  &:disabled {
-    cursor: default;
+  &[aria-current='page'] {
+    background: $layer-selected-01;
+    border-inline-start-color: $border-interactive;
   }
+}
+
+.soar-list__top {
+  @include type.type-style('label-01');
+
+  display: flex;
+  gap: $spacing-03;
+  align-items: center;
+  color: $text-secondary;
 
   .cds--tag {
     margin: 0;
   }
 }
 
-.soc-soar__call + .soc-soar__call .soc-soar__call-row {
-  border-top: 0;
-}
+.soar-list__title {
+  @include type.type-style('body-compact-01');
 
-.soc-soar__call > .soc-soar__response {
-  margin: 0 $spacing-05 $spacing-05;
-}
-
-.soc-soar__call-case {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.soc-soar__call-title {
+.soar-list__state {
+  @include type.type-style('helper-text-01');
+
+  display: flex;
+  gap: $spacing-03;
+  align-items: center;
   color: $text-secondary;
+
+  &::before {
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    background: $border-strong-01;
+    border-radius: 50%;
+    content: '';
+  }
+
+  &[data-state='running']::before,
+  &[data-state='acting']::before {
+    background: $support-info;
+  }
+
+  &[data-state='waiting'] {
+    color: $text-primary;
+
+    &::before {
+      background: $waiting;
+    }
+  }
+
+  &[data-state='done']::before {
+    background: $support-success;
+  }
+
+  &[data-state='stopped']::before {
+    background: $support-error;
+  }
 }
 
-.soc-soar__call-time {
+.soar-case {
+  display: grid;
+  gap: $spacing-06;
+  min-width: 0;
+  margin: 0;
+  padding: $spacing-06;
+  background: $layer-01;
+  border: 1px solid $border-subtle-01;
+}
+
+.soar-case__back {
+  @include type.type-style('body-compact-01');
+
+  display: none;
+  gap: $spacing-02;
+  align-items: center;
+  margin-bottom: $spacing-04;
+  color: $link-primary;
+}
+
+.soar-case__title {
+  @include type.type-style('heading-03');
+
+  margin: 0;
+}
+
+.soar-case__meta {
+  @include type.type-style('body-compact-01');
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-03 $spacing-04;
+  align-items: center;
+  margin-top: $spacing-03;
   color: $text-secondary;
-  text-align: end;
+
+  .cds--tag {
+    margin: 0;
+  }
+
+  a {
+    color: $link-primary;
+  }
 }
 
-.soc-soar__curl {
-  overflow-x: auto;
-  white-space: pre;
+.soar-case__start {
+  display: grid;
+  gap: $spacing-04;
+  justify-items: start;
+
+  p {
+    margin: 0;
+  }
 }
 
-@include breakpoint-down(md) {
-  .soc-soar__call-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+// The playbook's steps, in the order they run, joined by a line.
+.soar-steps {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: soar;
+}
 
-    > :nth-child(2),
-    > :nth-child(3),
-    > :nth-child(6) {
+.soar-step {
+  position: relative;
+  display: grid;
+  gap: $spacing-03;
+  justify-items: start;
+  min-width: 0;
+  padding: 0 0 $spacing-07 2.75rem;
+  counter-increment: soar;
+
+  &::before {
+    @include type.type-style('label-01');
+
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    color: $text-secondary;
+    border: 1px solid $border-strong-01;
+    border-radius: 50%;
+    content: counter(soar);
+  }
+
+  &::after {
+    position: absolute;
+    top: 2rem;
+    bottom: $spacing-03;
+    left: calc(0.875rem - 0.5px);
+    width: 1px;
+    background: $border-subtle-01;
+    content: '';
+  }
+
+  &:last-child {
+    padding-bottom: 0;
+
+    &::after {
       display: none;
     }
   }
 
-  .soc-soar__sample-head {
+  > * {
+    max-width: 100%;
+  }
+
+  .soc-obs {
+    width: 100%;
+    padding: 0;
+    border: 0;
+  }
+}
+
+.soar-step__title {
+  @include type.type-style('heading-compact-01');
+
+  margin: 0;
+  line-height: 1.75rem;
+}
+
+.soar-step__text {
+  @include type.type-style('body-compact-01');
+
+  margin: 0;
+  color: $text-secondary;
+}
+
+.soar-step__outcome {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-03 $spacing-04;
+  align-items: center;
+
+  .soar-step__text {
+    color: $text-primary;
+  }
+}
+
+.soar-step__meta {
+  @include type.type-style('helper-text-01');
+
+  color: $text-helper;
+}
+
+.soar-step__busy {
+  min-height: 1.5rem;
+}
+
+.soar-actions {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: $layer-02;
+  border: 1px solid $border-subtle-01;
+}
+
+.soar-action {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: $spacing-04;
+  padding: $spacing-04 $spacing-05;
+
+  & + & {
+    border-top: 1px solid $border-subtle-01;
+  }
+}
+
+.soar-action__icon {
+  margin-top: 0.0625rem;
+  fill: $icon-secondary;
+
+  .soar-action[data-state='done'] & {
+    fill: $support-success;
+  }
+
+  .soar-action[data-state='waiting'] & {
+    fill: $waiting;
+  }
+
+  .soar-action[data-state='queued'] &,
+  .soar-action[data-state='running'] & {
+    fill: $support-info;
+  }
+}
+
+.soar-action__body {
+  min-width: 0;
+}
+
+.soar-action__what {
+  @include type.type-style('body-compact-01');
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-02 $spacing-03;
+  align-items: baseline;
+  margin: 0;
+}
+
+.soar-action__target {
+  @include type.type-style('code-01');
+
+  overflow-wrap: anywhere;
+  color: $text-secondary;
+}
+
+.soar-action__note {
+  @include type.type-style('body-compact-01');
+
+  margin: $spacing-02 0 0;
+  color: $text-secondary;
+
+  strong {
+    color: $text-primary;
+    font-weight: 600;
+  }
+}
+
+.soar-action__by {
+  color: $text-helper;
+}
+
+.soar-action__busy {
+  min-height: 1.5rem;
+}
+
+.soar-action__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-03;
+  margin-top: $spacing-04;
+}
+
+.soar-pick {
+  margin: $spacing-04 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.soar-pick__legend {
+  @include type.type-style('body-compact-01');
+
+  margin-bottom: $spacing-03;
+  color: $text-secondary;
+}
+
+.soar-pick__items {
+  display: grid;
+  gap: $spacing-02;
+
+  code {
+    @include type.type-style('code-01');
+
+    overflow-wrap: anywhere;
+  }
+}
+
+.soar-log {
+  padding-top: $spacing-05;
+  border-top: 1px solid $border-subtle-01;
+}
+
+.soar-log__list {
+  display: grid;
+  gap: $spacing-03;
+  margin: $spacing-04 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    @include type.type-style('body-compact-01');
+
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: $spacing-04;
+    color: $text-secondary;
+  }
+
+  time {
+    @include type.type-style('code-01');
+
+    color: $text-helper;
+  }
+
+  span {
+    overflow-wrap: anywhere;
+  }
+}
+
+@include breakpoint-down(lg) {
+  .soar {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .soar-list {
+    position: static;
+    max-height: none;
+  }
+
+  .soc-soar--open .soar-list,
+  .soc-soar:not(.soc-soar--open) .soar-case {
+    display: none;
+  }
+
+  .soar-case__back {
+    display: inline-flex;
+  }
+}
+
+@include breakpoint-down(md) {
+  .soar-case {
+    padding: $spacing-05;
+  }
+
+  .soar-log__list li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
   }
 }

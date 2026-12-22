@@ -235,19 +235,6 @@ def test_the_key_is_required_when_set(api, monkeypatch):
         c.get("/api/soar/v1/health", headers={"Authorization": "Bearer k3y"}).json()["auth"]
         == "bearer"
     )
-    # The page sees a SOAR's case as an id and an outcome only.
-    item = c.get("/api/soar/activity").json()["items"][0]
-    assert item["case_id"] == "TINES-3310" and "response" not in item and "title" not in item
-
-
-def test_the_page_runs_a_sample_and_shows_it(api):
-    c = api["client"]
-    assert {s["id"] for s in c.get("/api/soar/samples").json()["samples"]} == set(SAMPLES)
-    out = c.post("/api/soar/try", json={"sample": "xsoar-malware"}).json()
-    assert out["case_id"] == "XSOAR-7781" and out["source"] == "xsoar"
-    item = c.get("/api/soar/activity").json()["items"][0]
-    assert item["demo"] is True and item["response"]["case_id"] == "XSOAR-7781"
-    assert c.post("/api/soar/try", json={"sample": "nope"}).status_code == 404
 
 
 def test_normalize_is_a_dry_run(api):

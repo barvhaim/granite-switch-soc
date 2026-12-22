@@ -1,31 +1,14 @@
 import { Tag } from '@carbon/react'
+import { Link } from '../lib/router'
+import { ACTION_LABEL } from '../lib/soar'
 
-// What a SOAR playbook gets from a triage: the observables, each marked as the attacker's or
-// not, and the response plan, each action marked auto or needs approval with the reasons.
-// Both the alert page and the SOAR page show them; the backend (app/soar.py) decides them.
+// What a response playbook gets from a triage: the observables, each marked as the attacker's
+// or not, and the response plan, each action marked auto or needs approval with the reasons.
+// The backend (app/soar.py) decides them; the mock SOAR (Soar.jsx) carries them out.
 
-export const ACTION_LABEL = {
-  isolate_host: 'Isolate the host',
-  block_indicators: 'Block the attacker’s indicators',
-  purge_email: 'Purge the email from every mailbox',
-  reset_credentials: 'Reset the user’s credentials',
-  revoke_sessions: 'Revoke the account’s sessions',
-  escalate: 'Escalate to incident response',
-  investigate: 'Open an investigation task',
-  close_case: 'Close the case',
-  notify_reporter: 'Answer the reporter',
-  notify_user: 'Warn the employee',
-  notify_team: 'Alert the team',
-  open_change: 'Open a patch change',
-  accept_risk: 'Accept the risk',
-  hunt: 'Hunt for the indicators',
-  open_detection_task: 'Add detections to the backlog',
-  file_report: 'File the report',
-  quarantine_output: 'Quarantine the tool output',
-  stop_agent_run: 'Stop the agent’s run',
-}
+export { ACTION_LABEL }
 
-function target(a) {
+export function target(a) {
   const t = a.target || {}
   if (a.type === 'block_indicators') {
     if (t.indicators?.length) return t.indicators.map((i) => i.value).join(', ')
@@ -38,24 +21,57 @@ function target(a) {
   return t.host || t.user || t.team || t.agent || ''
 }
 
-export function ResponsePlan({ actions, title = 'In a SOAR playbook' }) {
-  if (!actions?.length) return null
+// Where an action is in the mock SOAR, as a tag.
+export const STATE_TAG = {
+  queued: { type: 'blue', label: 'Running' },
+  running: { type: 'blue', label: 'Running' },
+  done: { type: 'green', label: 'Done' },
+  waiting: { type: 'purple', label: 'Waiting for approval' },
+  rejected: { type: 'cool-gray', label: 'Rejected' },
+}
+
+// The plan on the alert page: once the SOAR has the case, each action as far as it got there.
+export function ResponsePlan({ actions, kase, caseId }) {
+  const shown = kase?.actions ?? actions
+  if (!shown?.length) return null
+  const waiting = kase?.actions.filter((a) => a.state === 'waiting').length ?? 0
   return (
-    <section className="soc-plan" aria-label={title}>
-      <h3 className="soc-plan__title">{title}</h3>
+    <section className="soc-plan" aria-label="The response in the SOAR">
+      <div className="soc-plan__head">
+        <h3 className="soc-plan__title">The response in the SOAR</h3>
+        {caseId && (
+          <Link className="soc-plan__open" to={`/soar/${encodeURIComponent(caseId)}`}>
+            {waiting ? `Approve ${waiting === 1 ? 'it' : 'them'} in the SOAR` : 'Open the case'}
+          </Link>
+        )}
+      </div>
       <ol className="soc-plan__list">
-        {actions.map((a) => (
-          <li key={a.type} className="soc-plan__item">
-            <span className="soc-plan__what">
-              {ACTION_LABEL[a.type] || a.type}
-              {target(a) && <code className="soc-plan__target">{target(a)}</code>}
-            </span>
-            <Tag size="sm" type={a.automation === 'auto' ? 'green' : 'purple'} className="soc-plan__tag">
-              {a.automation === 'auto' ? 'Auto' : 'Needs approval'}
-            </Tag>
-            {a.reasons?.length > 0 && <span className="soc-plan__why">{a.reasons.join(' ')}</span>}
-          </li>
-        ))}
+        {shown.map((a) => {
+          const tag = kase
+            ? STATE_TAG[a.state]
+            : a.automation === 'auto'
+              ? { type: 'green', label: 'Auto' }
+              : { type: 'purple', label: 'Needs approval' }
+          const on = a.chosen?.join(', ') || target(a)
+          return (
+            <li key={a.type} className="soc-plan__item">
+              <span className="soc-plan__what">
+                {ACTION_LABEL[a.type] || a.type}
+                {on && <code className="soc-plan__target">{on}</code>}
+              </span>
+              <Tag size="sm" type={tag.type} className="soc-plan__tag">
+                {tag.label}
+              </Tag>
+              {a.state === 'done' && a.result ? (
+                <span className="soc-plan__why">
+                  {a.tool}: {a.result}
+                </span>
+              ) : (
+                a.reasons?.length > 0 && a.state !== 'rejected' && <span className="soc-plan__why">{a.reasons.join(' ')}</span>
+              )}
+            </li>
+          )
+        })}
       </ol>
     </section>
   )

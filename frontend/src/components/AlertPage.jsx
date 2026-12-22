@@ -66,7 +66,7 @@ function OddsAbout() {
 // What the triage decided, in one card: the verdict and the next action, what to act on
 // before either (text in the alert written for the assistant, an action the policy doesn't
 // allow), and the evidence the checks gave Decision.
-function Verdict({ steps, kind, ai, result, onOdds }) {
+function Verdict({ steps, kind, ai, result, onOdds, kase, caseId }) {
   const out = (id) => steps.find((s) => s.id === id && s.state?.status === 'completed')?.state.output
   const verdict = out('verdict')
   const action = out('action')
@@ -143,7 +143,7 @@ function Verdict({ steps, kind, ai, result, onOdds }) {
         </dl>
       )}
       {(verdict || action) && <ObservableList result={found} />}
-      {result?.response && <ResponsePlan actions={result.response.actions} />}
+      {result?.response && <ResponsePlan actions={result.response.actions} kase={kase} caseId={caseId} />}
       {(verdict || action) && (
         <button type="button" className="ask-link soc-verdict__more" aria-haspopup="dialog" onClick={onOdds}>
           See the odds of every option
@@ -470,7 +470,7 @@ function DeepPanel({ commands, onClose }) {
 }
 
 export default function AlertPage({ id }) {
-  const { config, runs, startTriage, stopTriage } = useStore()
+  const { config, runs, startTriage, stopTriage, cases } = useStore()
   const replay = runs[replayKey(id)]
   const { navigate } = useRouter()
   const [alert, setAlert] = useState(null)
@@ -590,6 +590,8 @@ export default function AlertPage({ id }) {
                 result={run.result}
                 ai={run.result && explainRun(run, steps, { modelRepo: config.model_repo, onShow: () => openRun() })}
                 onOdds={() => openRun('verdict')}
+                kase={cases[alert.id]}
+                caseId={alert.id}
               />
               <CaseNote steps={steps} result={run.result} />
               {canReplay && !running && (

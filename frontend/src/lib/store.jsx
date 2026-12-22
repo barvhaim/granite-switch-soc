@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { getConfig } from '../api/client'
 import { getAdapters, getAlert, triage } from '../api/soc'
+import { verdictLabel } from './format'
+import { TOOL, labelOf, openCase, perform } from './soar'
 
 // What the whole portal shares: the server's config, the adapter catalog, and each alert's
 // triage run. A run lives here rather than in the alert page, so leaving the page doesn't
@@ -9,6 +11,7 @@ import { getAdapters, getAlert, triage } from '../api/soc'
 const Store = createContext(null)
 
 const SAVED = 'gs-soc-runs'
+const CASES = 'gs-soc-cases'
 
 function loadRuns() {
   try {
@@ -21,12 +24,36 @@ function loadRuns() {
   }
 }
 
+// The mock SOAR's cases, one an alert: what its playbook did with the triage's response plan.
+// An action a closed tab left half done waits for a person instead.
+function loadCases() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(CASES) || '{}')
+    for (const kase of Object.values(saved)) {
+      for (const a of kase.actions) {
+        if (a.state === 'queued' || a.state === 'running') {
+          a.state = 'waiting'
+          a.reasons = [...(a.reasons || []), 'The page closed before it ran.']
+        }
+      }
+    }
+    return saved
+  } catch {
+    return {}
+  }
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const entry = (text) => ({ at: new Date().toISOString(), text })
+
 export function StoreProvider({ children }) {
   const [config, setConfig] = useState(null)
   const [configError, setConfigError] = useState('')
   const [catalog, setCatalog] = useState(null)
   const [runs, setRuns] = useState(loadRuns)
   const controllers = useRef({})
+  const [cases, setCases] = useState(loadCases)
+  const casesRef = useRef(cases)
 
   useEffect(() => {
     getConfig().then(setConfig, (e) => setConfigError(e.message))
@@ -41,7 +68,77 @@ export function StoreProvider({ children }) {
     }
   }, [runs])
 
+  useEffect(() => {
+    casesRef.current = cases
+    try {
+      sessionStorage.setItem(CASES, JSON.stringify(cases))
+    } catch {
+      // As for the runs.
+    }
+  }, [cases])
+
   const update = useCallback((id, fn) => setRuns((all) => ({ ...all, [id]: fn(all[id]) })), [])
+
+  // One action of one case, if the case is still the one that asked: a new triage of the
+  // alert opens a new case.
+  const patchAction = useCallback((id, opened, index, patch, line) => {
+    setCases((all) => {
+      const kase = all[id]
+      if (!kase || kase.opened !== opened) return all
+      const actions = kase.actions.map((a, i) => (i === index ? { ...a, ...patch } : a))
+      return { ...all, [id]: { ...kase, actions, log: line ? [...kase.log, entry(line)] : kase.log } }
+    })
+  }, [])
+
+  // The simulated tool takes a moment, then says what it did.
+  const carry = useCallback(
+    async (id, opened, index, action, { by, chosen, verdict }) => {
+      patchAction(id, opened, index, { state: 'running' })
+      await sleep(450 + Math.random() * 500)
+      const tool = TOOL[action.type] || 'SOAR'
+      const result = perform(id, action, { chosen, verdict })
+      const done = { state: 'done', tool, result, by, at: new Date().toISOString(), ...(chosen ? { chosen } : {}) }
+      patchAction(id, opened, index, done, `${tool}: ${result}`)
+    },
+    [patchAction],
+  )
+
+  // A finished triage opens its case: the auto actions run one after another, the rest wait.
+  const respond = useCallback(
+    async (alert, result) => {
+      const kase = openCase(result)
+      setCases((all) => ({ ...all, [alert.id]: kase }))
+      const verdict = result.verdict ? verdictLabel(alert.kind, result.verdict.key) : ''
+      for (const [i, a] of kase.actions.entries()) {
+        if (a.state === 'queued') await carry(alert.id, kase.opened, i, a, { by: 'playbook', verdict })
+      }
+    },
+    [carry],
+  )
+
+  const approveAction = useCallback(
+    (alert, index, chosen) => {
+      const kase = casesRef.current[alert.id]
+      const action = kase?.actions[index]
+      if (!action || action.state !== 'waiting') return
+      patchAction(alert.id, kase.opened, index, { state: 'queued' }, `Approved by the analyst: ${labelOf(action)}`)
+      const result = runs[alert.id]?.result
+      const verdict = result?.verdict ? verdictLabel(alert.kind, result.verdict.key) : ''
+      carry(alert.id, kase.opened, index, action, { by: 'analyst', chosen, verdict })
+    },
+    [carry, patchAction, runs],
+  )
+
+  const rejectAction = useCallback(
+    (id, index) => {
+      const kase = casesRef.current[id]
+      const action = kase?.actions[index]
+      if (!action || action.state !== 'waiting') return
+      const at = new Date().toISOString()
+      patchAction(id, kase.opened, index, { state: 'rejected', by: 'analyst', at }, `Rejected by the analyst: ${labelOf(action)}`)
+    },
+    [patchAction],
+  )
 
   // A run is kept under its alert's id, or under its own key for a replay beside it, such as
   // the same alert with one check off.
@@ -53,13 +150,17 @@ export function StoreProvider({ children }) {
       const started = Date.now()
       const about = { id: alert.id, kind: alert.kind, title: alert.title }
       update(key, () => ({ status: 'running', events: [], result: null, error: '', checks, started, alert: about }))
+      // The alert's own run (not a replay beside it) is its case's triage: a new one, a new case.
+      const own = key === alert.id
+      if (own) setCases(({ [alert.id]: _, ...rest }) => rest)
       try {
         await triage({
           alert,
           checks,
           policy,
           signal: controller.signal,
-          onEvent: (event) =>
+          onEvent: (event) => {
+            if (own && event.type === 'result') respond(alert, event)
             update(key, (run) => {
               if (event.type === 'result') return { ...run, result: event, status: 'done' }
               if (event.type === 'error') return { ...run, error: event.message, status: 'error' }
@@ -67,7 +168,8 @@ export function StoreProvider({ children }) {
               // When it reached the page, so a running step's time can count up live.
               const seen = event.type === 'step' ? { seen: performance.now() } : {}
               return { ...run, waiting: null, events: [...run.events, { ...event, ...seen }] }
-            }),
+            })
+          },
         })
         update(key, (run) =>
           run.status === 'running' ? { ...run, status: run.result ? 'done' : 'error', error: run.error || (run.result ? '' : 'The triage ended early.') } : run,
@@ -83,7 +185,7 @@ export function StoreProvider({ children }) {
         if (controllers.current[key] === controller) delete controllers.current[key]
       }
     },
-    [update],
+    [update, respond],
   )
 
   const stopTriage = useCallback((key) => controllers.current[key]?.abort(), [])
@@ -143,8 +245,41 @@ export function StoreProvider({ children }) {
   }, [runs])
 
   const value = useMemo(
-    () => ({ config, configError, catalog, runs, startTriage, stopTriage, batch, triageAll, stopBatch, triageModel, tool, setTool }),
-    [config, configError, catalog, runs, startTriage, stopTriage, batch, triageAll, stopBatch, triageModel, tool],
+    () => ({
+      config,
+      configError,
+      catalog,
+      runs,
+      startTriage,
+      stopTriage,
+      batch,
+      triageAll,
+      stopBatch,
+      triageModel,
+      tool,
+      setTool,
+      cases,
+      respond,
+      approveAction,
+      rejectAction,
+    }),
+    [
+      config,
+      configError,
+      catalog,
+      runs,
+      startTriage,
+      stopTriage,
+      batch,
+      triageAll,
+      stopBatch,
+      triageModel,
+      tool,
+      cases,
+      respond,
+      approveAction,
+      rejectAction,
+    ],
   )
   return <Store.Provider value={value}>{children}</Store.Provider>
 }

@@ -691,7 +691,7 @@ def log(request: Request, entry: dict[str, Any]) -> None:
     feed.appendleft({"at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), **entry})
 
 
-async def run_case(sw, body: TriageIn, request: Request, demo: bool) -> dict[str, Any]:
+async def run_case(sw, body: TriageIn, request: Request) -> dict[str, Any]:
     started = time.perf_counter()
     source, alert = normalize(body.case, body.source)
     try:
@@ -721,7 +721,6 @@ async def run_case(sw, body: TriageIn, request: Request, demo: bool) -> dict[str
             "duration_ms": out["duration_ms"],
             "observables": observables.counts((out["observables"] or {}).get("items") or []),
             "title": alert.get("title"),
-            "demo": demo,
             "alert": alert,
             "response": out,
         },
@@ -755,7 +754,7 @@ def router(get_switch) -> APIRouter:
         sw: Any = Depends(get_switch),  # noqa: B008
     ) -> dict[str, Any]:
         """The case through its kind's pipeline, answered once it ends."""
-        return await run_case(sw, body, request, demo=False)
+        return await run_case(sw, body, request)
 
     @r.post("/observables")
     async def case_observables(
@@ -770,49 +769,6 @@ def router(get_switch) -> APIRouter:
     @r.get("/activity")
     def activity(request: Request) -> dict[str, Any]:
         return {"items": list(request.app.state.soar_activity)}
-
-    return r
-
-
-class TryIn(BaseModel):
-    sample: str
-
-
-def page_router(get_switch) -> APIRouter:
-    """What the portal's SOAR page reads, without the key: the samples, a run of one, and the
-    activity. A SOAR's own cases show as ids and outcomes only when a key is set, since the
-    page has no login."""
-    r = APIRouter(prefix="/api/soar", tags=["SOAR page"])
-
-    @r.get("/samples")
-    def samples() -> dict[str, Any]:
-        return json.loads(SAMPLES.read_text())
-
-    @r.post("/try")
-    async def try_sample(
-        body: TryIn,
-        request: Request,
-        sw: Any = Depends(get_switch),  # noqa: B008
-    ) -> dict[str, Any]:
-        found = next(
-            (x for x in json.loads(SAMPLES.read_text())["samples"] if x["id"] == body.sample), None
-        )
-        if not found:
-            raise HTTPException(404, detail="No such sample.")
-        return await run_case(
-            sw, TriageIn(source=found["source"], case=found["case"]), request, demo=True
-        )
-
-    @r.get("/activity")
-    def activity(request: Request, s: Annotated[Settings, Depends(get_settings)]) -> dict[str, Any]:
-        private = {"title", "alert", "response", "next_action"}
-        items = [
-            e
-            if e.get("demo") or not s.soar_api_key
-            else {k: v for k, v in e.items() if k not in private}
-            for e in request.app.state.soar_activity
-        ]
-        return {"items": items, "auth": "bearer" if s.soar_api_key else "none"}
 
     return r
 

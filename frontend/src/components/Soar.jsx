@@ -1,250 +1,354 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Button, InlineLoading, InlineNotification, Tag } from '@carbon/react'
-import { Launch, Send } from '@carbon/icons-react'
-import { getSoarActivity, getSoarSamples, trySoarSample } from '../api/soc'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Button, Checkbox, InlineLoading, InlineNotification } from '@carbon/react'
+import { ArrowLeft, CheckmarkFilled, InProgress, Misuse, PauseOutlineFilled } from '@carbon/icons-react'
+import { getAlert, listAlerts } from '../api/soc'
 import { useStore } from '../lib/store'
-import { KIND_LABEL, ms, pct, verdictLabel } from '../lib/format'
-import { shortAction } from '../lib/triage'
-import { CopyButton } from './Investigation'
-import { ObservableList, ResponsePlan } from './Response'
+import { Link } from '../lib/router'
+import { KIND_LABEL, SEVERITIES, adapterName, ms, plural } from '../lib/format'
+import { shortAction, stepsOf, summarizeRun, usageOf } from '../lib/triage'
+import { caseState, needsPick } from '../lib/soar'
+import { SeverityTag } from './AlertPage'
+import { OutcomeTags } from './Outcome'
+import { ACTION_LABEL, ObservableList, target } from './Response'
 
-// The portal as a step in a SOAR playbook (backend/app/soar.py): send a sample case the way a
-// SOAR holds it and see what the playbook gets back, connect a real one, and watch its calls.
+// A mock SOAR. Its cases are the queue's alerts and the tools it acts on are simulated
+// (lib/soar.js), but each case's triage is the real one: the Granite Switch adapters decide the
+// verdict, the next action and what to block, and the response plan says which actions may run
+// on their own. Those run as the triage ends; the rest wait here for the analyst.
 
-const SOURCE_LABEL = {
-  thehive: 'TheHive',
-  xsoar: 'Cortex XSOAR',
-  splunk_soar: 'Splunk SOAR',
-  generic: 'Plain JSON',
-  portal: 'Portal alert',
+// The case log's clock, to the second: a playbook's actions are seconds apart.
+const stamp = (iso) => `${new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'UTC', hour12: false })} UTC`
+
+const ICON = {
+  queued: InProgress,
+  running: InProgress,
+  done: CheckmarkFilled,
+  waiting: PauseOutlineFilled,
+  rejected: Misuse,
 }
 
-const INTEGRATIONS = [
-  { dir: 'thehive-cortex', name: 'TheHive and Cortex', what: 'Two responders, for a case and for an alert, that triage it, tag it and add its observables.' },
-  { dir: 'xsoar', name: 'Cortex XSOAR', what: 'An integration with a triage command and an observables command, and a playbook that branches on the response plan.' },
-  { dir: 'splunk-soar', name: 'Splunk SOAR', what: 'An app with a triage action on a container and its artifacts.' },
-  { dir: 'qradar-soar', name: 'QRadar SOAR', what: 'A function for an app built with resilient-sdk.' },
-  { dir: 'shuffle', name: 'Shuffle', what: 'An app, or import openapi.json as one.' },
-  { dir: 'http', name: 'Tines, n8n, Sentinel', what: 'One HTTP request with a bearer header.' },
-]
-
-function Outcome({ out }) {
-  const v = out.verdict
-  const a = out.next_action
+function Pick({ action, onApprove, onReject }) {
+  const [chosen, setChosen] = useState([])
+  const candidates = action.target.candidates
+  const toggle = (value, on) => setChosen((c) => (on ? [...c, value] : c.filter((v) => v !== value)))
   return (
-    <p className="soc-soar__outcome">
-      {v ? (
-        <>
-          <strong>{verdictLabel(out.kind, v.key)}</strong>, {pct(v.probability)}
-        </>
-      ) : (
-        <strong>No verdict</strong>
-      )}
-      {a && <span> · {shortAction(a.label)}</span>}
-    </p>
+    <fieldset className="soar-pick">
+      <legend className="soar-pick__legend">
+        No adapter chose what to block, so these are pattern matches. Choose the attacker’s.
+      </legend>
+      <div className="soar-pick__items">
+        {candidates.map((value) => (
+          <Checkbox
+            key={value}
+            id={`pick-${value}`}
+            labelText={<code>{value}</code>}
+            checked={chosen.includes(value)}
+            onChange={(_, { checked }) => toggle(value, checked)}
+          />
+        ))}
+      </div>
+      <div className="soar-action__buttons">
+        <Button size="sm" disabled={!chosen.length} onClick={() => onApprove(chosen)}>
+          {chosen.length ? `Block ${plural(chosen.length, 'indicator', 'indicators')}` : 'Block'}
+        </Button>
+        <Button size="sm" kind="ghost" onClick={onReject}>
+          Block nothing
+        </Button>
+      </div>
+    </fieldset>
   )
 }
 
-export function SoarResponse({ out }) {
-  if (out.status === 'error') {
-    return <InlineNotification kind="error" lowContrast hideCloseButton title="The run stopped" subtitle={out.error} />
-  }
+function Action({ action, onApprove, onReject }) {
+  const Icon = ICON[action.state]
+  const pick = action.state === 'waiting' && needsPick(action)
+  const shown = action.chosen ? action.chosen.join(', ') : pick ? '' : target(action)
   return (
-    <div className="soc-soar__response">
-      <Outcome out={out} />
-      <ObservableList result={out.observables ? { method: out.observables.method, observables: out.observables.items } : null} />
-      <ResponsePlan actions={out.response.actions} title="The response plan" />
-      {out.tags.length > 0 && (
-        <p className="soc-soar__tags" aria-label="Tags for the case">
-          {out.tags.map((t) => (
-            <Tag key={t} size="sm" type="cool-gray">
-              {t}
-            </Tag>
-          ))}
+    <li className="soar-action" data-state={action.state}>
+      <Icon size={20} className="soar-action__icon" aria-hidden="true" />
+      <div className="soar-action__body">
+        <p className="soar-action__what">
+          {ACTION_LABEL[action.type] || action.type}
+          {shown && <code className="soar-action__target">{shown}</code>}
         </p>
-      )}
-      <details className="soc-raw">
-        <summary className="ask-link">The JSON the playbook gets</summary>
-        <div className="soc-soar__json">
-          <CopyButton text={JSON.stringify(out, null, 2)} label="Copy the JSON" />
-          <pre className="ask-msg__alert">{JSON.stringify(out, null, 2)}</pre>
-        </div>
-      </details>
-    </div>
-  )
-}
-
-function Sample({ s, onSent }) {
-  const [state, setState] = useState({ busy: false, out: null, error: '' })
-  const send = async () => {
-    setState({ busy: true, out: null, error: '' })
-    try {
-      const out = await trySoarSample(s.id)
-      setState({ busy: false, out, error: '' })
-      onSent()
-    } catch (e) {
-      setState({ busy: false, out: null, error: e.message })
-    }
-  }
-  return (
-    <li className="soc-soar__sample">
-      <div className="soc-soar__sample-head">
-        <div>
-          <p className="soc-soar__sample-title">{s.label}</p>
-          <p className="soc-soar__sample-about">{s.about}</p>
-        </div>
-        {state.busy ? (
-          <InlineLoading description="Running its pipeline" className="soc-soar__busy" />
-        ) : (
-          <Button kind="tertiary" size="sm" renderIcon={Send} onClick={send}>
-            {state.out ? 'Send again' : 'Send'}
-          </Button>
+        {action.state === 'done' && (
+          <p className="soar-action__note">
+            <strong>{action.tool}</strong> {action.result}{' '}
+            <span className="soar-action__by">
+              {action.by === 'analyst' ? 'Approved by you' : 'Ran on its own'} at {stamp(action.at)}
+            </span>
+          </p>
+        )}
+        {(action.state === 'queued' || action.state === 'running') && (
+          <InlineLoading className="soar-action__busy" description="Running" />
+        )}
+        {action.state === 'rejected' && <p className="soar-action__note">Rejected by you at {stamp(action.at)}.</p>}
+        {action.state === 'waiting' && action.reasons?.length > 0 && !pick && (
+          <p className="soar-action__note">Waits for you: {action.reasons.join(' ')}</p>
+        )}
+        {pick && <Pick action={action} onApprove={onApprove} onReject={onReject} />}
+        {action.state === 'waiting' && !pick && (
+          <div className="soar-action__buttons">
+            <Button size="sm" onClick={() => onApprove()}>
+              Approve
+            </Button>
+            <Button size="sm" kind="ghost" onClick={onReject}>
+              Reject
+            </Button>
+          </div>
         )}
       </div>
-      {state.error && <InlineNotification kind="error" lowContrast hideCloseButton title="Not sent" subtitle={state.error} />}
-      {state.out && <SoarResponse out={state.out} />}
     </li>
   )
 }
 
-function Activity({ items }) {
-  const [open, setOpen] = useState(null)
-  if (!items.length) return <p className="queue__none">No calls yet. Send a sample case, or point a SOAR at the endpoint.</p>
+function Triage({ run, item, config }) {
+  const plan = config.triage.pipelines[item.kind] ?? []
+  const steps = stepsOf(run, plan, config.triage.steps)
+  const summary = summarizeRun(run, steps, item.kind)
+  if (run.status === 'running') {
+    return (
+      <InlineLoading
+        className="soar-step__busy"
+        description={summary?.by ? `${summary.text}, by ${summary.by}` : (summary?.text ?? 'Triaging')}
+      />
+    )
+  }
+  const r = run.result
+  if (!r) return <p className="soar-step__text">{run.error || 'Stopped before it finished.'}</p>
+  const use = usageOf(run)
   return (
-    <ul className="soc-soar__calls">
-      {items.map((e, i) => {
-        const key = `${e.at}-${e.case_id}-${i}`
-        const shown = open === key
-        return (
-          <li key={key} className="soc-soar__call">
-            <button
-              type="button"
-              className="soc-soar__call-row"
-              aria-expanded={e.response ? shown : undefined}
-              disabled={!e.response}
-              onClick={() => setOpen(shown ? null : key)}
-            >
-              <span className="soc-soar__call-case">
-                <code>{e.case_id}</code> {e.title && <span className="soc-soar__call-title">{e.title}</span>}
-              </span>
-              <span>{SOURCE_LABEL[e.source] || e.source}</span>
-              <span>{KIND_LABEL[e.kind] || e.kind}</span>
-              <span>{e.status === 'error' ? 'Stopped' : verdictLabel(e.kind, e.verdict) || '—'}</span>
-              <span>
-                <Tag size="sm" type={e.automation === 'auto' ? 'green' : 'purple'}>
-                  {e.automation === 'auto' ? 'Auto' : 'Needs approval'}
-                </Tag>
-              </span>
-              <span className="soc-soar__call-time">{ms(e.duration_ms)}</span>
-            </button>
-            {shown && e.response && <SoarResponse out={e.response} />}
-          </li>
-        )
-      })}
-    </ul>
+    <div className="soar-step__outcome">
+      <OutcomeTags run={run} kind={item.kind} />
+      {r.action && <span className="soar-step__text">{shortAction(r.action.choice.option)}</span>}
+      <span className="soar-step__meta">
+        {plural(use.adapter, 'adapter call', 'adapter calls')}, {ms(use.took)}
+      </span>
+    </div>
   )
 }
 
-export default function Soar() {
-  const { config } = useStore()
-  const [samples, setSamples] = useState([])
-  const [feed, setFeed] = useState({ items: [], auth: 'none' })
+function Indicators({ found }) {
+  if (!found) return null
+  const items = found.observables || []
+  const theirs = items.filter((o) => o.ioc === true).length
+  const text = !items.length
+    ? 'The alert has no IPs, domains, URLs, emails or hashes.'
+    : found.method === 'adapter'
+      ? `${adapterName('ioc_extraction')} marked ${theirs} of ${items.length} as the attacker’s.`
+      : `${plural(items.length, 'pattern match', 'pattern matches')}. ${adapterName('ioc_extraction')} isn’t in this model, so you choose what to block.`
+  return (
+    <>
+      <p className="soar-step__text">{text}</p>
+      {found.method === 'adapter' && <ObservableList result={found} />}
+    </>
+  )
+}
+
+function Case({ item, run, kase, config, onRun, onRespond, onApprove, onReject }) {
+  const state = caseState(run, kase)
+  const result = run?.result
+  return (
+    <article className="soar-case" aria-labelledby="soar-case-title">
+      <header className="soar-case__head">
+        <Link to="/soar" className="soar-case__back">
+          <ArrowLeft size={16} aria-hidden="true" /> All cases
+        </Link>
+        <h2 id="soar-case-title" className="soar-case__title">
+          {item.title}
+        </h2>
+        <div className="soar-case__meta">
+          <SeverityTag severity={item.severity} />
+          <span>{item.id}</span>
+          <span>{KIND_LABEL[item.kind] ?? item.kind}</span>
+          <Link to={`/alerts/${encodeURIComponent(item.id)}`}>See the whole triage</Link>
+        </div>
+      </header>
+
+      {state.key === 'new' ? (
+        <div className="soar-case__start">
+          <p>The playbook hasn’t run on this case.</p>
+          <Button size="md" onClick={onRun}>
+            Run the playbook
+          </Button>
+        </div>
+      ) : (
+        <ol className="soar-steps">
+          <li className="soar-step">
+            <h3 className="soar-step__title">Triage with Granite Switch</h3>
+            <Triage run={run} item={item} config={config} />
+            {(state.key === 'stopped' || (run.status !== 'running' && !result)) && (
+              <Button size="sm" kind="tertiary" onClick={onRun}>
+                Run it again
+              </Button>
+            )}
+          </li>
+          {result?.observables && (
+            <li className="soar-step">
+              <h3 className="soar-step__title">Find what to block</h3>
+              <Indicators found={result.observables} />
+            </li>
+          )}
+          {result && (
+            <li className="soar-step">
+              <h3 className="soar-step__title">Respond</h3>
+              {kase ? (
+                kase.actions.length ? (
+                  <ul className="soar-actions">
+                    {kase.actions.map((a, i) => (
+                      <Action
+                        key={a.type}
+                        action={a}
+                        onApprove={(chosen) => onApprove(i, chosen)}
+                        onReject={() => onReject(i)}
+                      />
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="soar-step__text">The response plan has no actions for this case.</p>
+                )
+              ) : (
+                <div className="soar-case__start">
+                  <p className="soar-step__text">This triage ran before the SOAR had the case.</p>
+                  <Button size="sm" kind="tertiary" onClick={onRespond}>
+                    Run the response
+                  </Button>
+                </div>
+              )}
+            </li>
+          )}
+        </ol>
+      )}
+
+      {kase?.log.length > 0 && (
+        <section className="soar-log" aria-labelledby="soar-log-title">
+          <h3 id="soar-log-title" className="soar-step__title">
+            Case log
+          </h3>
+          <ol className="soar-log__list">
+            {kase.log.map((e, i) => (
+              <li key={`${e.at}-${i}`}>
+                <time dateTime={e.at}>{stamp(e.at)}</time>
+                <span>{e.text}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </article>
+  )
+}
+
+export default function Soar({ id }) {
+  const { config, runs, cases, startTriage, respond, approveAction, rejectAction } = useStore()
+  const [items, setItems] = useState(null)
   const [error, setError] = useState('')
-  const refresh = useCallback(() => getSoarActivity().then(setFeed).catch(() => {}), [])
+  const listRef = useRef(null)
   useEffect(() => {
-    getSoarSamples()
-      .then((d) => setSamples(d.samples))
-      .catch((e) => setError(e.message))
-    refresh()
-    const t = setInterval(refresh, 15000)
-    return () => clearInterval(t)
-  }, [refresh])
-  const base = typeof window === 'undefined' ? '' : window.location.origin
-  const repo = config?.github_url ? `${config.github_url.replace(/\/$/, '')}/tree/main/integrations` : ''
+    listAlerts().then(
+      (d) => setItems(d.items),
+      (e) => setError(e.message),
+    )
+  }, [])
+  const sorted = useMemo(
+    () => (items ? [...items].sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity)) : []),
+    [items],
+  )
+  const selected = sorted.find((x) => x.id === id) ?? (id ? null : sorted[0])
+
+  // The open case in view in the list, which scrolls on its own beside the case.
+  useEffect(() => {
+    const nav = listRef.current
+    const item = nav?.querySelector('[aria-current="page"]')
+    if (!nav || !item) return
+    const top = item.offsetTop
+    if (top < nav.scrollTop || top + item.offsetHeight > nav.scrollTop + nav.clientHeight) {
+      nav.scrollTop = top - nav.clientHeight / 3
+    }
+  }, [selected?.id, items])
+  const all = Object.values(cases).flatMap((c) => c.actions)
+  const waiting = all.filter((a) => a.state === 'waiting').length
+  const taken = all.filter((a) => a.state === 'done').length
+
+  const run = async (item) => {
+    try {
+      startTriage(await getAlert(item.id))
+    } catch (e) {
+      setError(e.message)
+    }
+  }
 
   return (
-    <div className="workspace soc-soar">
+    <div className={`workspace soc-soar${id ? ' soc-soar--open' : ''}`}>
       <header className="page-head">
         <div className="page-head__text">
           <h1 className="page-head__title">SOAR</h1>
           <p className="page-head__lede">
-            Run this triage as a step in a SOAR playbook. A case goes in the way TheHive, Cortex XSOAR or Splunk SOAR
-            holds it, and comes back with a verdict, its observables marked as the attacker’s or not, and a response
-            plan. An action is marked auto only when no check argues against it.
+            A mock SOAR running a response playbook on each alert. The cases and the tools it acts on are simulated.
+            The triage is real: the Granite Switch adapters decide the verdict, the next action and what to block. An
+            action runs on its own only when no check argues against it. The rest wait for you.
           </p>
         </div>
         <dl className="page-head__facts">
           <div>
-            <dt>Endpoint</dt>
-            <dd>
-              <code>POST /api/soar/v1/triage</code>
-            </dd>
+            <dt>Waiting for you</dt>
+            <dd>{plural(waiting, 'action', 'actions')}</dd>
           </div>
           <div>
-            <dt>Key</dt>
-            <dd>{feed.auth === 'bearer' ? 'Bearer token required' : 'None set'}</dd>
+            <dt>Taken</dt>
+            <dd>{plural(taken, 'action', 'actions')}</dd>
           </div>
         </dl>
       </header>
 
-      {error && <InlineNotification kind="error" lowContrast hideCloseButton title="Couldn’t load the samples" subtitle={error} />}
+      {error && <InlineNotification kind="error" lowContrast hideCloseButton title="Couldn’t load the cases" subtitle={error} />}
+      {!items && !error && <InlineLoading description="Loading the cases…" />}
 
-      <section className="soc-soar__section" aria-labelledby="soar-try">
-        <h2 id="soar-try" className="soc-section__title">
-          Send a sample case
-        </h2>
-        <ul className="soc-soar__samples">
-          {samples.map((s) => (
-            <Sample key={s.id} s={s} onSent={refresh} />
-          ))}
-        </ul>
-      </section>
-
-      <section className="soc-soar__section" aria-labelledby="soar-calls">
-        <h2 id="soar-calls" className="soc-section__title">
-          Recent calls
-        </h2>
-        {feed.auth === 'bearer' && (
-          <p className="soc-soar__hint">A SOAR’s own cases show here as an id and an outcome only.</p>
-        )}
-        <Activity items={feed.items} />
-      </section>
-
-      <section className="soc-soar__section" aria-labelledby="soar-connect">
-        <h2 id="soar-connect" className="soc-section__title">
-          Connect a SOAR
-        </h2>
-        <pre className="ask-msg__alert soc-soar__curl">{`curl -X POST ${base}/api/soar/v1/triage \\
-  -H "Authorization: Bearer $SOAR_API_KEY" -H "Content-Type: application/json" \\
-  -d '{"source": "thehive", "case": { ...the alert or case... }}'`}</pre>
-        <p className="soc-soar__hint">
-          How to install each one, what it writes back and what has been tested:{' '}
-          {repo ? (
-            <a href={`${repo}#readme`} target="_blank" rel="noreferrer">
-              integrations/README.md <Launch size={12} aria-label="opens in a new tab" />
-            </a>
+      {items && config && (
+        <div className="soar">
+          <nav className="soar-list" aria-label="Cases" ref={listRef}>
+            <ul>
+              {sorted.map((x) => {
+                const s = caseState(runs[x.id], cases[x.id])
+                return (
+                  <li key={x.id}>
+                    <Link
+                      to={`/soar/${encodeURIComponent(x.id)}`}
+                      className="soar-list__item"
+                      aria-current={selected?.id === x.id ? 'page' : undefined}
+                    >
+                      <div className="soar-list__top">
+                        <SeverityTag severity={x.severity} />
+                        <span>{x.id}</span>
+                      </div>
+                      <div className="soar-list__title">{x.title}</div>
+                      <div className="soar-list__state" data-state={s.key}>
+                        {s.label}
+                      </div>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </nav>
+          {selected ? (
+            <Case
+              item={selected}
+              run={runs[selected.id]}
+              kase={cases[selected.id]}
+              config={config}
+              onRun={() => run(selected)}
+              onRespond={() => respond(selected, runs[selected.id].result)}
+              onApprove={(i, chosen) => approveAction(selected, i, chosen)}
+              onReject={(i) => rejectAction(selected.id, i)}
+            />
           ) : (
-            <code>integrations/README.md</code>
+            <p className="soar-case">
+              No case {id}. <Link to="/soar">See all cases</Link>.
+            </p>
           )}
-          .
-        </p>
-        <ul className="soc-soar__integrations">
-          {INTEGRATIONS.map((x) => (
-            <li key={x.dir}>
-              <p className="soc-soar__sample-title">
-                {repo ? (
-                  <a href={`${repo}/${x.dir}`} target="_blank" rel="noreferrer">
-                    {x.name} <Launch size={12} aria-label="opens in a new tab" />
-                  </a>
-                ) : (
-                  x.name
-                )}
-              </p>
-              <p className="soc-soar__sample-about">{x.what}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
+        </div>
+      )}
     </div>
   )
 }
