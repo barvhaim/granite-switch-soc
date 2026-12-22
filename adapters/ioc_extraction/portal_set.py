@@ -1,8 +1,11 @@
-"""The portal's own inputs, hand-labeled: every queue alert with an observables step and every
-SOAR sample, rendered exactly as the observables step sends them (triage.evidence with
-context, after soar.normalize for the samples). This is the deployment check: the text the
-adapter reads in the portal. Alerts without observables are kept; the right answer for them
-is two empty lists.
+"""The portal's own inputs, hand-labeled: every queue alert with an observables step, rendered
+exactly as the observables step sends it (triage.evidence with context). This is the
+deployment check: the text the adapter reads in the portal. Alerts without observables are
+kept; the right answer for them is two empty lists.
+
+Four more rows (soar-*) are cases as TheHive, XSOAR, Splunk SOAR and a plain webhook hold
+them, read into the portal's shape by readers the portal no longer has. Their text is kept as
+it was scored, from portal.jsonl itself.
 
     cd backend && uv run python ../adapters/ioc_extraction/portal_set.py   # writes portal.jsonl
 """
@@ -17,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(ROOT / "backend"), str(HERE)]
 
-from app import soar, triage  # noqa: E402
+from app import triage  # noqa: E402
 from generate import check  # noqa: E402
 
 
@@ -67,9 +70,10 @@ def texts() -> dict[str, str]:
     for a in alerts if isinstance(alerts, list) else alerts["alerts"]:
         if "observables" in triage.PIPELINES[a["kind"]]:
             out["portal-" + a["id"]] = triage.evidence(a, context=True)
-    for s in json.loads(soar.SAMPLES.read_text())["samples"]:
-        _, a = soar.normalize(s["case"], s["source"])
-        out["soar-" + s["id"]] = triage.evidence(a, context=True)
+    for line in (HERE / "portal.jsonl").read_text().splitlines():
+        row = json.loads(line)
+        if row["id"].startswith("soar-"):
+            out[row["id"]] = row["text"]
     return out
 
 

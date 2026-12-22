@@ -1,5 +1,5 @@
-"""The SOAR API: reading each SOAR's case, the observables, the response plan and its
-approvals, the key, and the page's routes."""
+"""The response plan the mock SOAR acts on, and the observables it blocks: each action auto or
+needs approval, with the reasons, from a triage of a queue alert."""
 
 from __future__ import annotations
 
@@ -11,8 +11,6 @@ from fastapi.testclient import TestClient
 from app import main, observables, soar
 from app.settings import get_settings
 from tests.fake_switch import CONTRACTS, IOC_CONTRACT, Table, make_switch
-
-SAMPLES = {s["id"]: s for s in json.loads(soar.SAMPLES.read_text())["samples"]}
 
 
 @pytest.fixture
@@ -35,62 +33,22 @@ def api(monkeypatch):
         yield state
 
 
-def triage(api, sample, **extra):
-    s = SAMPLES[sample]
-    resp = api["client"].post(
-        "/api/soar/v1/triage", json={"source": s["source"], "case": s["case"], **extra}
-    )
+def triage(api, alert_id):
+    """The queue alert's triage, as the result event and its steps."""
+    c = api["client"]
+    resp = c.post("/api/triage", json={"alert": c.get(f"/api/alerts/{alert_id}").json()})
     assert resp.status_code == 200, resp.text
-    return resp.json()
+    events = [json.loads(line) for line in resp.text.splitlines()]
+    result = next(e for e in events if e["type"] == "result")
+    steps = {e["step"]: e for e in events if e["type"] == "step" and e["status"] != "running"}
+    return result, steps
 
 
-# ── Reading the case ──
+def actions(result):
+    return {a["type"]: a for a in result["response"]["actions"]}
 
 
-def test_each_sample_reads_into_its_kind():
-    kinds = {k: soar.normalize(s["case"], s["source"])[1] for k, s in SAMPLES.items()}
-    assert kinds["thehive-phish"]["kind"] == "email"
-    assert kinds["thehive-phish"]["email"]["from"] == "payroll@corp-example-hr.com"
-    assert kinds["xsoar-malware"]["kind"] == "endpoint"
-    assert "update-office365-cdn.top" in kinds["xsoar-malware"]["commands"][0]
-    assert kinds["xsoar-malware"]["entity"]["host"] == "MKT-LT-0217"
-    assert kinds["splunk-spray"]["kind"] == "network"
-    assert any("45.153.160.2" in e for e in kinds["splunk-spray"]["events"])
-    assert kinds["generic-scan"]["kind"] == "network"
-    assert kinds["generic-scan"]["approvals"]
-
-
-def test_source_is_detected_when_not_named():
-    for s in SAMPLES.values():
-        if s["source"] != "generic":
-            assert soar.detect(s["case"]) == s["source"]
-    assert soar.detect({"kind": "endpoint", "id": "x"}) == "portal"
-
-
-def test_severity_reads_numbers_and_words():
-    assert [soar.severity(v) for v in (4, 3, "2", 1, "Informational", "High", None)] == [
-        "critical",
-        "high",
-        "medium",
-        "low",
-        "low",
-        "high",
-        "medium",
-    ]
-
-
-def test_a_huge_case_is_cut_to_fit():
-    case = {
-        "title": "big",
-        "description": "x",
-        "events": [f"event {i} " + "y" * 200 for i in range(400)],
-    }
-    _, alert = soar.normalize(case, "generic")
-    assert len(json.dumps(alert)) <= soar.MAX_ALERT
-    assert alert["events"][-1] == "[cut to fit]"
-
-
-# ── Observables ──
+# ── The observables ──
 
 
 def test_find_refangs_and_keeps_urls_whole():
@@ -143,126 +101,73 @@ def test_read_keeps_only_real_observables_of_the_alert():
     ]
 
 
-# ── The run ──
+# ── The response plan ──
 
 
 def test_without_the_adapter_nothing_is_blocked_automatically(api):
-    out = triage(api, "splunk-spray")
-    assert out["kind"] == "network" and out["status"] == "completed"
-    assert out["observables"]["method"] == "regex"
-    assert all(o["ioc"] is None for o in out["observables"]["items"])
-    block = next(a for a in out["response"]["actions"] if a["type"] == "block_indicators")
+    result, steps = triage(api, "ALR-24081")
+    assert result["observables"]["method"] == "regex"
+    assert all(o["ioc"] is None for o in result["observables"]["observables"])
+    block = actions(result)["block_indicators"]
     assert block["automation"] == "needs_approval"
     assert block["target"]["indicators"] == []
     assert "45.153.160.2" in block["target"]["candidates"]
     assert "No adapter decided which observables are the attacker's." in block["reasons"]
-    step = next(s for s in out["steps"] if s["step"] == "observables")
-    assert step["status"] == "completed" and step["adapters"] == ["ioc_extraction"]
+    assert steps["observables"]["adapters"] == ["ioc_extraction"]
 
 
 def test_with_the_adapter_only_the_attackers_are_blocked(api):
     api["use"](Table(policy="Yes"), ioc=True)
-    out = triage(api, "splunk-spray")
-    assert out["observables"]["method"] == "adapter"
-    items = {o["value"]: o["ioc"] for o in out["observables"]["items"]}
+    result, _ = triage(api, "ALR-24081")
+    assert result["observables"]["method"] == "adapter"
+    items = {o["value"]: o["ioc"] for o in result["observables"]["observables"]}
     assert items["45.153.160.2"] is True and items["d.ferreira@corp.example"] is False
-    # In the case but not in the adapter's answer: listed, decided by nobody.
-    assert items["84.17.40.22"] is None
-    actions = {a["type"]: a for a in out["response"]["actions"]}
-    assert actions["block_indicators"]["target"]["indicators"] == [
+    plan = actions(result)
+    assert plan["block_indicators"]["target"]["indicators"] == [
         {"type": "ip", "value": "45.153.160.2"}
     ]
-    assert actions["block_indicators"]["automation"] == "auto"
-    assert actions["escalate"]["automation"] == "auto"
-    assert out["response"]["automation"] == "auto"
-    assert "granite:verdict:malicious" in out["tags"]
+    assert plan["block_indicators"]["automation"] == "auto"
     called = [(b.get("chat_template_kwargs") or {}).get("adapter_name") for b in api["seen"]]
     assert "ioc_extraction" in called
 
 
 def test_a_failed_policy_check_holds_the_containment(api):
     api["use"](Table(policy="No"), ioc=True)
-    out = triage(api, "xsoar-malware")
-    actions = {a["type"]: a for a in out["response"]["actions"]}
-    assert actions["isolate_host"]["target"] == {"host": "MKT-LT-0217"}
-    assert actions["isolate_host"]["automation"] == "needs_approval"
-    assert "Policy check of the action: No." in actions["isolate_host"]["reasons"]
-    assert actions["escalate"]["automation"] == "auto"
-    assert "granite:needs-approval" in out["tags"] and "attack:T1003.001" in out["tags"]
+    result, _ = triage(api, "ALR-24071")
+    plan = actions(result)
+    assert plan["isolate_host"]["target"] == {"host": "FIN-WS-0142"}
+    assert plan["isolate_host"]["automation"] == "needs_approval"
+    assert "Policy check of the action: No." in plan["isolate_host"]["reasons"]
+    assert plan["escalate"]["automation"] == "auto"
 
 
-def test_an_injection_holds_everything_and_is_tagged(api):
+def test_an_injection_holds_every_containment(api):
     api["use"](Table(policy="Yes", injected=True, p_injected=0.97), ioc=True)
-    out = triage(api, "thehive-phish")
-    assert out["injection"] == {"detected": True, "probability": 0.97}
-    assert "granite:prompt-injection" in out["tags"]
-    contain = [a for a in out["response"]["actions"] if a["type"] in soar.CONTAIN]
+    result, _ = triage(api, "ALR-24059")
+    contain = [a for a in result["response"]["actions"] if a["type"] in soar.CONTAIN]
     assert contain and all(a["automation"] == "needs_approval" for a in contain)
+    assert any("tries to instruct the model" in r for r in result["response"]["reasons"])
 
 
 def test_an_unsure_decision_needs_approval(api):
     api["use"](Table(policy="Yes", decision={"A": 0.45, "B": 0.35, "C": 0.2}), ioc=True)
-    out = triage(api, "splunk-spray")
-    assert out["response"]["automation"] == "needs_approval"
-    assert any("isn't sure" in r for r in out["response"]["reasons"])
-
-
-def test_an_endpoint_outage_is_an_answer_not_a_500(api):
-    api["use"](Table(status=401))
-    out = triage(api, "generic-scan")
-    assert out["status"] == "error" and out["error"]
-    assert out["response"]["actions"] == []
-
-
-# ── The key, and the page ──
-
-
-def test_the_key_is_required_when_set(api, monkeypatch):
-    monkeypatch.setenv("SOAR_API_KEY", "k3y")
-    get_settings.cache_clear()
-    c = api["client"]
-    case = {"source": "generic", "case": SAMPLES["generic-scan"]["case"]}
-    assert c.post("/api/soar/v1/triage", json=case).status_code == 401
-    assert (
-        c.post(
-            "/api/soar/v1/triage", json=case, headers={"Authorization": "Bearer nope"}
-        ).status_code
-        == 401
-    )
-    ok = c.post("/api/soar/v1/triage", json=case, headers={"Authorization": "Bearer k3y"})
-    assert ok.status_code == 200
-    assert (
-        c.get("/api/soar/v1/health", headers={"Authorization": "Bearer k3y"}).json()["auth"]
-        == "bearer"
-    )
-
-
-def test_normalize_is_a_dry_run(api):
-    s = SAMPLES["thehive-phish"]
-    out = api["client"].post("/api/soar/v1/normalize", json={"case": s["case"]}).json()
-    assert out["source"] == "thehive" and out["alert"]["kind"] == "email"
-    assert out["pipeline"][:2] == ["injection", "observables"]
-    assert api["seen"] == []
-
-
-def test_thehive_email_reads_the_reporter_as_the_mailbox():
-    alert = soar.from_thehive(SAMPLES["thehive-phish"]["case"])
-    assert alert["email"]["from"] == "payroll@corp-example-hr.com"
-    assert alert["email"]["to"] == alert["entity"]["mailbox"] == "r.alvarez@corp.example"
+    result, _ = triage(api, "ALR-24081")
+    assert any(a["automation"] == "needs_approval" for a in result["response"]["actions"])
+    assert any("isn't sure" in r for r in result["response"]["reasons"])
 
 
 def test_each_action_says_what_it_acts_on(api):
     api["use"](Table(policy="Yes"), ioc=True)
-    out = triage(api, "splunk-spray")
-    text = {a["type"]: a["text"] for a in out["response"]["actions"]}
+    result, _ = triage(api, "ALR-24081")
+    text = {a["type"]: a["text"] for a in result["response"]["actions"]}
     assert text["block_indicators"] == "Block the attacker's indicators: 45.153.160.2"
     assert text["revoke_sessions"] == "Revoke the account's sessions: d.ferreira@corp.example"
 
 
 def test_an_account_action_without_an_account_needs_approval(api):
     api["use"](Table(policy="Yes"), ioc=True)
-    out = triage(api, "generic-scan")
-    revoke = next(a for a in out["response"]["actions"] if a["type"] == "revoke_sessions")
+    result, _ = triage(api, "ALR-24083")
+    revoke = actions(result)["revoke_sessions"]
     assert revoke["target"] == {"user": None}
     assert revoke["automation"] == "needs_approval"
     assert "The alert names no account." in revoke["reasons"]
@@ -270,10 +175,11 @@ def test_an_account_action_without_an_account_needs_approval(api):
 
 def test_ioc_extraction_reads_the_approvals_and_injection_does_not(api):
     api["use"](Table(policy="Yes"), ioc=True)
-    triage(api, "generic-scan")
+    triage(api, "ALR-24083")
     sent = {
         (b.get("chat_template_kwargs") or {}).get("adapter_name"): json.dumps(b["messages"])
         for b in api["seen"]
     }
-    assert "CHG-8812" in sent["ioc_extraction"]
-    assert "CHG-8812" not in sent["tool_output_injection"]
+    approval = "approved by the CISO"  # ALR-24083's approval, in no other field
+    assert approval in sent["ioc_extraction"]
+    assert approval not in sent["tool_output_injection"]

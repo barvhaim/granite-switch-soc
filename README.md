@@ -59,9 +59,7 @@ assistant), built as a console for an analyst working a queue.
   with the reasons. Auto actions run as the triage ends, and the rest wait for the analyst to
   approve or reject them. When IOC Extraction isn't in the model, the analyst chooses what to
   block from the pattern matches. Each case keeps a log, and the alert page shows how far each
-  action got. To connect a real SOAR instead, `POST /api/soar/v1/triage` answers with the
-  same plan; [`integrations/`](integrations) has packages for TheHive/Cortex, XSOAR, Splunk
-  SOAR, QRadar SOAR, Shuffle, Tines, n8n and Sentinel, and `SOAR_API_KEY` requires a key.
+  action got.
 - **Workbench**: each adapter on its own, on anything you paste (`attack_link` on a
   `[[marked]]` phrase included).
 - **Investigate**: the playbook RAG assistant of granite-switch-for-security on this checkpoint:
@@ -118,9 +116,8 @@ ENDPOINT_URL=http://127.0.0.1:8001 MODEL_REPO=barha/granite-switch-4.1-8b-securi
 - `backend/app/triage.py`: the pipelines, the Decision questions and options, and the default
   SOC policy.
 - `backend/app/observables.py`: the observables in a case (refanged, deduplicated), and IOC
-  Extraction's call. `backend/app/soar.py`: the response plan, the rules that hold an action for
-  approval, and the SOAR API with each SOAR's case format. `frontend/src/lib/soar.js`: the
-  mock SOAR's tools.
+  Extraction's call. `backend/app/soar.py`: the response plan and the rules that hold an action
+  for approval. `frontend/src/lib/soar.js`: the mock SOAR's tools.
 - `adapters/ioc_extraction/`: the new adapter, trained on Vela in two rounds. Its synthetic
   data generator, three hand-labeled sets (one of them the portal's own inputs), scorer and
   job are there. Its README has the results: on the portal's inputs, IOC F1 0.96 with no false

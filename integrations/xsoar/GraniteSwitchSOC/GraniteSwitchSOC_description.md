@@ -1,1 +1,0 @@
-Set **Portal URL** to the Granite Switch SOC portal and, when the portal sets `SOAR_API_KEY`, the key as the password. `granite-switch-triage` sends the current incident; the playbook `Granite Switch - Triage` shows how to branch on `GraniteSwitch.Triage.response.automation`.

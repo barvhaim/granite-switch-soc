@@ -276,8 +276,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Granite Switch SOC", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.add_middleware(GZipMiddleware, minimum_size=1000)
-    soar.init(app)
-    app.include_router(soar.router(get_switch))
 
     @app.get("/api/config")
     def config(request: Request, s: SettingsDep) -> dict[str, Any]:
@@ -370,7 +368,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/triage")
     async def run_triage(req: triage.TriageRequest, sw: SwitchDep):
         """One alert through its pipeline, as JSON lines: each step, then the result, with the
-        response plan a SOAR playbook would get for it."""
+        response plan the mock SOAR acts on."""
 
         def run(emit):
             async def with_plan(event: dict) -> None:

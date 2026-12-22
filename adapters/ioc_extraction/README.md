@@ -26,7 +26,7 @@ default, blocks everything it finds.
 | `families2.py` | Round 2's training-only families: `portal` (the portal's alert JSON), `signin`, `sandbox`, `notable` |
 | `handmade.py` | 22 hand-labeled rows in real tools' shapes: Splunk, Sysmon, Defender, GuardDuty, Squid, Okta, sandbox reports, IOC appendices, and four portal alerts |
 | `handmade2.py` | 14 more, written before round 2 and never used to shape its data: Suricata, Zeek, Proofpoint TAP, CrowdStrike, PAN-OS, Exchange trace, MISP, Umbrella, WAF, GitHub audit, Slack Connect, Jira, Defender for Office, Zscaler |
-| `portal_set.py` → `portal.jsonl` | The portal's own inputs: every queue alert with an observables step and every SOAR sample, rendered exactly as the step sends them, hand-labeled |
+| `portal_set.py` → `portal.jsonl` | The portal's own inputs: every queue alert with an observables step, rendered exactly as the step sends it, and four cases as SOAR platforms hold them, hand-labeled |
 | `score.py` | IOC precision, recall and F1; false-block rate (the share of `other` put in `iocs`); observable recall; bootstrap CIs; and the regex baseline |
 | `job.py`, `vela-job.yaml`, `submit.sh` | The Vela job: train, save the library layout, score, and serve the run for download |
 | `fetch-job.yaml` | A pod that serves a finished run's files, for when the job's own window has passed |
